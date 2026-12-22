@@ -12,7 +12,7 @@ Hide options makes the 3D view fill the window. A phone held sideways starts tha
 - `js/scene.js`: draws the ground, house, patio, block wall, trees and sun.
 - `js/front.js`: draws the street side of the house, its roofline lights, the driveway and the flower bed.
 - `js/pool.js`: draws the proposed pool, deck, gazebo, slate path and furniture.
-- `js/garden.js`: draws the ground cover, fire pit, hardscape and low-water plants, and holds their clearance distances and ground cover prices.
+- `js/garden.js`: draws the ground cover, path surround, shed, fire pit, hardscape and low-water plants, and holds their clearance distances and ground cover prices.
 - `js/app.js`: camera, controls, clearance checks, estimate, saving.
 - `vendor/`: three.js r150 (MIT).
 
