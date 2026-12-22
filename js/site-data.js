@@ -26,6 +26,8 @@ window.SITE = {
   // Black metal fence around the graded yard (photo). The last two points, joining it to
   // the end of the block wall, are assumed: no photo shows that stretch.
   fence: [[35.7,-16],[54,-16],[54,8],[41,30],[10,84],[-15,105],[-46,105],[-46,79]],
+  // Planned shed: its back corner, 3 ft inside the fence where that nears the block wall (owner: far back corner)
+  shed: { x: -43, z: 102 },
   gate: [[-46.9,-37],[-9,-37]],
   // Stock-tank planters along the fence beside the house (photo): x, z, length, turn in degrees
   planters: [[51,-5,8,90],[51,5,8,90]],

@@ -133,9 +133,10 @@ function extras(d) {
   for (const x of [-2, 2]) for (const s of [-1, 1]) { box(1.7, .3, 1.7, dark, x, 1.4, s * 2.7, table); box(1.7, 1.8, .2, dark, x, 2.3, s * 3.5, table); for (const q of [-.7, .7]) box(.12, 1.3, 1.4, dark, x + q, .7, s * 2.7, table); }
   box(.15, 8, .15, cream, 0, 4, 0, table); const um = new T.Mesh(new T.ConeGeometry(4.8, 1.5, 8), cream); um.position.y = 8.2; um.castShadow = true; table.add(um);
   const chair = (c) => { const b = std({ color: '#2f8f9b' }); box(2, .2, 2, b, 0, 1.2, 0, c); const k = box(2, 2.6, .18, b, 0, 2.2, -1, c); k.rotation.x = -.35; for (const q of [-1.05, 1.05]) { box(.35, .15, 2.2, b, q, 2, 0, c); box(.2, 2, .2, b, q, 1, .9, c); } };
-  const Z = Garden.zones(d); out.pit = Z.pit; Z.curve = d.path ? pathCurve(d, Z) : null;
+  const Z = Garden.zones(d); out.shed = Z.shed; out.pit = Z.pit; Z.curve = d.path ? pathCurve(d, Z) : null;
   if (d.path) { slatePath(d, g, out, Z); if (Z.circle && !d.firepit) for (const s of [-1, 1]) { const c = new T.Group(); c.position.set(Z.circle[0] + s * 2, .05, Z.circle[1] + 1.4); c.rotation.y = Math.PI - s * .35; g.add(c); chair(c); } }
   if (d.firepit && Z.pit) Garden.firepit(g, out, Z.pit);
+  if (Z.shed) Garden.shed(g, Z.shed);
   out.fill = Garden.surface(d, g, Z);
   if (d.hardscape) Garden.hardscape(d, g, Z);
   if (d.plants) Garden.planting(d, g, Z);
