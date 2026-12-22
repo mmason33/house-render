@@ -16,9 +16,14 @@ function zones(d) {
   const blocked = (x, z, pad = 0) => poolDist(x, z) <= pad || rectDist(x, z, 0, P.x, 0, P.z) <= pad || lineDist(x, z, S.fence) < .5 + pad;
   const room = ([x, z]) => poolDist(x, z) > 8 && building(x, z) >= PIT_CLEAR;
   const spots = [[0, 58], [-14, 60], [-32, 48], [-32, 20], [-20, 78], [-5, 85], [-30, 98]], pit = spots.find(room) || null;
-  const plantable = (x, z, pad = 0) => !blocked(x, z, pad) && house(x, z) > HOUSE_CLEAR + pad && !(d.firepit && pit && Math.hypot(x - pit[0], z - pit[1]) < PIT_CLEAR + pad);
+  const bare = d.fill === 'dirt' || d.fill === 'gravel', plantable = (x, z, pad = 0) => (bare || x < -38 || !inFill(x, z)) && !blocked(x, z, pad) && house(x, z) > HOUSE_CLEAR + pad && !(d.firepit && pit && Math.hypot(x - pit[0], z - pit[1]) < PIT_CLEAR + pad);
+  // Ground covered beside the pool and patio: block wall to fence, out to the far edge of the pool deck plus d.fillOut
+  const F = S.fence, xFence = (z) => { for (let i = 3; i < 5; i++) if (z <= F[i][1]) return lerp(F[i - 1][0], F[i][0], (z - F[i - 1][1]) / (F[i][1] - F[i - 1][1])) - .5; return F[4][0] - .5; };
+  const poolLine = d.z + Math.abs(s) * (d.len / 2 + edge) + Math.abs(c) * (d.wid / 2 + edge), out = Math.min(84, Math.max(P.z + 2, poolLine) + d.fillOut);
+  const fill = d.fill === 'dirt' ? null : [[S.wall.face + .1, -5], [0, -5], [0, P.z], [xFence(P.z), P.z], [xFence(out), out], [S.wall.face + .1, out]];
+  const inFill = (x, z) => !!fill && inside(x, z, fill) && !(x > 0 && z < P.z);
   // the path only runs to the first spot; elsewhere it stops at the patio corner
-  return { blocked, plantable, poolDist, pit, circle: pit === spots[0] ? pit : null, edge, c, s };
+  return { blocked, plantable, poolDist, pit, circle: pit === spots[0] ? pit : null, fill, inFill, edge, c, s };
 }
 
 const STONE = ['#a59a8a', '#958b7d', '#b3a795', '#877f74', '#9f9080'];
@@ -44,16 +49,30 @@ function firepit(g, out, [x, z]) {
   for (let r = 0; r < 6; r++) for (let i = 0; i < 9 - r % 2; i++) { const w = log(bay, 1.7 + rand() * .3, .29); w.rotation.z = Math.PI / 2; w.position.set(0, .2 + r * .51, (i - (8 - r % 2) / 2) * .6); }
 }
 
+const FILL = { // installed cost per sq ft, national ranges looked up December 2026; grass is the plugs alone
+  dirt: null, gravel: ['Decomposed granite', 4, 12], pavers: ['Pavers', 8, 15], turf: ['Artificial turf', 9, 20], grass: ['Buffalograss plugs only', 1, 1] };
+const flat = (p, mat, y, g) => { const sh = new T.ShapeGeometry(new T.Shape(p.map(([x, z]) => new T.Vector2(x, -z)))), u = sh.attributes.uv; if (mat.userData.feet) for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / mat.userData.feet, u.getY(i) / mat.userData.feet); sh.rotateX(-Math.PI / 2); const m = new T.Mesh(sh, mat); m.position.y = y; m.receiveShadow = true; g.add(m); };
+const ground = (o, feet) => { const m = cut(std({ roughness: 1, ...o })); m.userData.feet = feet; return m; };
+const edging = (a, b, g) => { const e = box(Math.hypot(b[0] - a[0], b[1] - a[1]), .3, .1, cut(std({ color: '#3d342d', roughness: .8 })), (a[0] + b[0]) / 2, -.07, (a[1] + b[1]) / 2, g); e.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); };
+// Surface over the bare dirt. Returns its area and how close it comes to the fire pit.
+function surface(d, g, Z) {
+  if (!Z.fill) return { area: 0, pit: Infinity };
+  const p = Z.fill, dg = { color: '#c3b8a5', map: tex.noise }, rand = random(91);
+  flat(p, d.fill === 'pavers' ? ground({ map: tex.stamped, roughness: .9 }) : d.fill === 'turf' ? ground({ color: '#547f40', map: tex.noise }, 5) : d.fill === 'grass' ? ground({ color: '#94a262', map: tex.noise }, 4) : ground(dg, 7), -.045, g);
+  edging(p[0], p[1], g); edging(p[4], p[5], g);
+  if (d.fill !== 'gravel') { const e = Math.min(p[5][1], 84); flat([[p[0][0], -5], [-38.5, -5], [-38.5, e], [p[0][0], e]], ground(dg, 7), -.035, g); edging([-38.5, -5], [-38.5, e], g); } // planting bed along the block wall
+  let area = 0, pit = Infinity; const tufts = [];
+  for (let x = S.wall.face + .5; x < 54; x++) for (let z = -4.5; z < p[4][1]; z++) if (Z.inFill(x, z) && Z.poolDist(x, z) > 0 && (d.fill === 'gravel' || x > -38.5)) { area++; if (d.firepit && Z.pit) pit = Math.min(pit, Math.hypot(x - Z.pit[0], z - Z.pit[1])); if (d.fill === 'grass' && x > -38 && !Z.blocked(x, z, .5)) for (let i = 0; i < 2; i++) tufts.push([x + rand() - .5, z + rand() - .5, rand()]); }
+  if (tufts.length) { const im = new T.InstancedMesh(new T.ConeGeometry(.16, .32, 4), std({ color: '#ffffff', roughness: 1 }), tufts.length), o = new T.Object3D(), c = new T.Color(); tufts.forEach(([x, z, q], i) => { o.position.set(x, .06, z); o.rotation.set((q - .5) * .8, q * 6, (q * 7 % 1 - .5) * .8); o.scale.setScalar(.7 + q * .6); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.set(['#8fa05c', '#9dab69', '#84965a', '#aeb07a'][q * 4 | 0])); }); im.receiveShadow = true; im.frustumCulled = false; g.add(im); }
+  return { area, pit };
+}
+
 const west = (d) => d.x < 2 && d.z < 46; // pool sits in the gap between the block wall and the patio
 function hardscape(d, g, Z) {
-  const rand = random(12), gravel = cut(std({ color: '#c3b8a5', map: tex.noise, roughness: 1 })), steel = cut(std({ color: '#3d342d', roughness: .8 }));
-  const bed = (p, edges) => { // gravel area with steel edging on the listed sides
-    const sh = new T.ShapeGeometry(new T.Shape(p.map(([x, z]) => new T.Vector2(x, -z)))), u = sh.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 7, u.getY(i) / 7); sh.rotateX(-Math.PI / 2); const m = new T.Mesh(sh, gravel); m.position.y = -.05; m.receiveShadow = true; g.add(m);
-    for (const i of edges) { const [a, b] = [p[i], p[(i + 1) % p.length]], e = box(Math.hypot(b[0] - a[0], b[1] - a[1]), .3, .1, steel, (a[0] + b[0]) / 2, -.07, (a[1] + b[1]) / 2, g); e.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); }
-  };
-  bed([[35.8, -15.5], [53.5, -15.5], [53.5, 7.9], [41, 29.2], [36, 29.8]], []);
+  const rand = random(12), gravel = ground({ color: '#c3b8a5', map: tex.noise }, 7);
+  flat([[35.8, -15.5], [53.5, -15.5], [53.5, 7.9], [41, 29.2], [36, 29.8]], gravel, -.05, g);
   if (west(d)) {
-    bed([[-46.9, -5], [0, -5], [0, 44], [-46.9, 44]], [0, 2]);
+    if (!Z.fill) { flat([[-46.9, -5], [0, -5], [0, 44], [-46.9, 44]], gravel, -.05, g); edging([-46.9, -5], [0, -5], g); edging([0, 44], [-46.9, 44], g); }
     const slab = ['#aaa59c', '#b6b1a7', '#a09b93'].map(color => std({ color, roughness: .85 })), pad = (x, z, w, l, a = 0) => { const m = box(w, .22, l, slab[rand() * 3 | 0], x, -.04, z, g); m.rotation.y = a; };
     // broad pavers from the patio to the pool deck
     const x0 = d.x + Math.abs(Z.c) * (d.len / 2 + Z.edge) + Math.abs(Z.s) * (d.wid / 2 + Z.edge), n = Math.floor(-x0 / 3.4), zc = Math.min(23, Math.max(7, d.z)), w = -x0 / n;
@@ -87,5 +106,5 @@ function planting(d, g, Z) {
   put(new T.IcosahedronGeometry(1, 1), blobs, (o, [x, y, z, r, h], i) => { o.position.set(x, y, z); o.scale.set(r, h, r); o.rotation.y = i; });
   put(new T.ConeGeometry(1, 1, 5), blades, (o, [x, y, z, r, h, a, tilt]) => { o.position.set(x, y, z); o.scale.set(r, h, r); o.rotation.order = 'YXZ'; o.rotation.y = Math.PI / 2 - a; o.rotation.x = tilt; });
 }
-window.Garden = { zones, firepit, hardscape, planting, PIT_CLEAR };
+window.Garden = { zones, surface, FILL, firepit, hardscape, planting, PIT_CLEAR };
 })();
