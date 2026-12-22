@@ -8,7 +8,8 @@ Run it locally: `python3 -m http.server` in this folder, then open http://localh
 
 - `js/site-data.js`: every measurement of the existing house and yard, in feet, with its source. Correct these after a tape measure or survey and the whole model follows.
 - `js/scene.js`: draws the ground, house, patio, block wall, trees and sun.
-- `js/pool.js`: draws the proposed pool, deck, slate path and extras.
+- `js/pool.js`: draws the proposed pool, deck, gazebo, slate path and furniture.
+- `js/garden.js`: draws the fire pit, hardscape and low-water plants, and holds their clearance distances.
 - `js/app.js`: camera, controls, clearance checks, estimate, saving.
 - `vendor/`: three.js r150 (MIT).
 
