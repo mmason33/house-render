@@ -22,7 +22,7 @@ Scaled to the 36 × 30 ft patio. The patio, back wall, windows, block wall and b
 
 House depth and the uphill lot shape were traced from satellite view and can be off by several feet. Roof height and individual trees are by eye.
 
-The front (`front` in `js/site-data.js`) was solved from three photos together (about 6 px average error at 2000 px), scaled by 7 ft garage doors. It came out about 9% wider than the back of the house measured from the video, so front widths are drawn narrower to fit. Tape measurements of the front should settle this. The place where the single garage changes width, and the driveway past the garages, are assumed.
+The front (`front` in `js/site-data.js`) was solved from three photos together (about 6 px average error at 2000 px), scaled by 7 ft garage doors. It came out about 9% wider than the back of the house measured from the video, so front widths are drawn narrower to fit. Tape measurements of the front should settle this. The single garage is drawn at its width from the front photos, about 10.5 ft; the video had suggested 18.5 ft. The driveway past the garages is assumed.
 
 This is for choosing a design. The builder must measure on site, and a soils report should settle where the pool can go.
 

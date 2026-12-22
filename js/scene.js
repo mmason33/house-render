@@ -139,7 +139,7 @@ function build(scene) {
 }
 
 function house(scene, out) {
-  const H = { ...S.house, z0: S.front.z }, A = { ...S.annex, z0: S.front.annexStep }, g = new T.Group(); scene.add(g);
+  const H = { ...S.house, z0: S.front.z }, A = S.annex, g = new T.Group(); scene.add(g);
   const st = std({ map: tex.stucco, color: '#c6cfcb' }), trim = std({ color: '#efece4' }), roof = std({ map: tex.shingle, side: T.DoubleSide });
   const glass = new T.MeshStandardMaterial({ color: '#31474c', roughness: .08, metalness: .6, envMapIntensity: 1.2, emissive: '#ffbf73', emissiveIntensity: 0 }); out.glass = glass;
   const w = H.x1 - H.x0, d = H.z1 - H.z0, cx = (H.x0 + H.x1) / 2, cz = (H.z0 + H.z1) / 2;
@@ -166,13 +166,9 @@ function house(scene, out) {
   const lamp = std({ color: '#e8dcc0', emissive: '#ffc27d', emissiveIntensity: 0 }); out.lampGlass = lamp; Front.house(g, out, { st, trim, roof, glass, lamp });
   // wall lights
   out.lamps = [];
-  for (const [x, yy, z] of [[16.3, 7.6, .35], [-7.5, 7.4, A.z1 + .35]]) { box(.35, 1, .35, std({ color: '#26231f' }), x, yy, z, g); const l = new T.PointLight('#ffc27d', 0, 40, 2); l.position.set(x, yy, z + .8); g.add(l); out.lamps.push(l); }
-  // single-storey garage wing with sloped roof
-  const sh = new T.Shape(); sh.moveTo(A.x0, -.1); sh.lineTo(A.x1, -.1); sh.lineTo(A.x1, A.high); sh.lineTo(A.x0, A.low); sh.closePath();
-  const ag = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: A.z1 - A.z0, bevelEnabled: false }), st); ag.position.z = A.z0; ag.castShadow = ag.receiveShadow = true; g.add(ag);
-  const L = Math.hypot(A.x1 - A.x0 + 2, A.high - A.low), an = Math.atan2(A.high - A.low, A.x1 - A.x0), rf = box(L, .4, A.z1 - A.z0 + 3, roof, (A.x0 + A.x1) / 2 - 1, (A.high + A.low) / 2 + .1, (A.z0 + A.z1) / 2, g); rf.rotation.z = an;
-  const fa = box(L, .7, .3, trim, (A.x0 + A.x1) / 2 - 1, (A.high + A.low) / 2 + .05, A.z1 + 1.55, g); fa.rotation.z = an;
-  box(3.4, 7.1, .15, trim, -11.5, 3.5, A.z1 + .05, g); box(3, 6.8, .15, std({ color: '#d8dad9' }), -11.5, 3.4, A.z1 + .1, g); box(.3, .15, .3, std({ color: '#8c8c8c', metalness: .8, roughness: .3 }), -10.4, 3.2, A.z1 + .25, g);
+  for (const [x, yy, z] of [[16.3, 7.6, .35], [-3.3, 7.4, A.z1 + .35]]) { box(.35, 1, .35, std({ color: '#26231f' }), x, yy, z, g); const l = new T.PointLight('#ffc27d', 0, 40, 2); l.position.set(x, yy, z + .8); g.add(l); out.lamps.push(l); }
+  // back door of the single garage (its walls and roof are in front.js)
+  box(3.4, 7.1, .15, trim, -5.9, 3.5, A.z1 + .05, g); box(3, 6.8, .15, std({ color: '#d8dad9' }), -5.9, 3.4, A.z1 + .1, g); box(.3, .15, .3, std({ color: '#8c8c8c', metalness: .8, roughness: .3 }), -4.8, 3.2, A.z1 + .25, g);
 }
 
 function fence(scene) { // black metal fence round the yard, the gate line to the block wall, and the planters
