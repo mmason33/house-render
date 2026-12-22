@@ -154,7 +154,8 @@ function apron(g, Z, mat, match) {
 
 const COURT = [5, 10]; // plain concrete, installed cost per sq ft, national range looked up December 2026
 const RIM = 5.25; // ft: rim centre from the front of the pole
-// Side yard paved in plain concrete from the pool to the front fence, hoop at the fence end, no painted lines (owner)
+// Side yard paved in plain concrete from the pool to the front fence, no painted lines (owner). The hoop stands on its
+// own pole in front of the block wall, clear of the wall drain, facing the house; nothing is fixed to the wall (owner)
 function court(g, Z) {
   const p = Z.court; if (!p) return { area: 0 };
   const x0 = S.wall.face + .1, x1 = S.annex.x0, z0 = p[0][1], z1 = Z.north, cx = (x0 + x1) / 2, y = .08, joint = cut(std({ color: '#8f8b84' }));
@@ -163,7 +164,7 @@ function court(g, Z) {
   const area = Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2, out = { area: Math.round(area), hoop: z1 - z0 >= 18 };
   if (!out.hoop) return out; // pool moved too close to leave room to play
   // in-ground hoop: rim 10 ft up, 72 x 42 in backboard
-  const steel = std({ color: '#26282a', metalness: .5, roughness: .5 }), rim = std({ color: '#d9541e', roughness: .5 }), glass = std({ color: '#e9f0f2', transparent: true, opacity: .55, roughness: .1, side: T.DoubleSide }), h = new T.Group(); h.position.set(cx, 0, z0 + 1); g.add(h);
+  const steel = std({ color: '#26282a', metalness: .5, roughness: .5 }), rim = std({ color: '#d9541e', roughness: .5 }), glass = std({ color: '#e9f0f2', transparent: true, opacity: .55, roughness: .1, side: T.DoubleSide }), h = new T.Group(); h.position.set(S.wall.face + 2, 0, (z0 + z1) / 2); h.rotation.y = Math.PI / 2; g.add(h);
   box(.5, 10.6, .5, steel, 0, 5.3, -.3, h); for (const yy of [9.6, 11.6]) { box(.2, .25, 4.2, steel, 0, yy, 1.9, h); } box(6, 3.5, .1, glass, 0, 10.9, 4, h);
   for (const [w, hh, x, yy] of [[6, .14, 0, 9.15], [6, .14, 0, 12.65], [.14, 3.5, -3, 10.9], [.14, 3.5, 3, 10.9], [2, .12, 0, 10.2], [2, .12, 0, 11.7], [.12, 1.5, -1, 10.95], [.12, 1.5, 1, 10.95]]) box(w, hh, .14, std({ color: '#f4f2ec' }), x, yy, 4.03, h);
   const hoop = new T.Mesh(new T.TorusGeometry(.75, .06, 8, 28), rim); hoop.rotation.x = Math.PI / 2; hoop.position.set(0, 10, RIM); hoop.castShadow = true; h.add(hoop); box(.4, .15, .5, rim, 0, 10, 4.3, h);
