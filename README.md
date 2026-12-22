@@ -18,7 +18,7 @@ Hide options makes the 3D view fill the window. A phone held sideways starts tha
 
 ## Accuracy
 
-Scaled to the 36 × 30 ft patio. The patio, back wall, windows, block wall and bank came from a camera reconstruction of the walkthrough video (194 frames, 0.7 px average error). In that reconstruction the patio came out about 35.1 × 30.8 ft, so expect video measurements to be within roughly 3 to 5%. The fence and downhill edge (`fence`, `clearing` and `edge` in `js/site-data.js`) come from the angles in photos taken after the yard was graded, good to roughly 5 to 10 ft; where the fence joins the block wall is assumed. The 12 × 20 ft gazebo was added from later photos; its position is `gazebo.fromEdge` in `js/site-data.js`.
+Scaled to the 36 × 30 ft patio. The patio, back wall, windows, block wall and bank came from a camera reconstruction of the walkthrough video (194 frames, 0.7 px average error). In that reconstruction the patio came out about 35.1 × 30.8 ft, so expect video measurements to be within roughly 3 to 5%. The fence and downhill edge (`fence`, `clearing` and `edge` in `js/site-data.js`) come from the angles in photos taken after the yard was graded, good to roughly 5 to 10 ft; where the fence joins the block wall is assumed. The 12 × 20 ft gazebo is fixed in the middle of the patio, per the owner; its position is `gazebo.fromEdge` in `js/site-data.js`.
 
 House depth and the uphill lot shape were traced from satellite view and can be off by several feet. Roof height and individual trees are by eye.
 

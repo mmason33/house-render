@@ -68,8 +68,8 @@ function build(d) {
 
 const seam = canvasTex(128, 32, (g, w, h) => { g.fillStyle = '#4a3f3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#6a5c55'; g.fillRect(0, 0, 9, h); g.fillStyle = '#2c2522'; g.fillRect(9, 0, 7, h); }, 1, 1);
 // The gazebo that is already on the patio
-function gazebo(d, g, out) {
-  const G = window.SITE.gazebo, q = new T.Group(), cz = window.SITE.patio.z - d.gaz - G.d / 2; q.position.set(G.x, .05, cz); g.add(q);
+function gazebo(g) {
+  const G = window.SITE.gazebo, q = new T.Group(), cz = window.SITE.patio.z - G.fromEdge - G.d / 2; q.position.set(G.x, .05, cz); g.add(q);
   const frame = std({ color: '#4b3f38', roughness: .55, metalness: .3 }), roof = std({ map: seam, roughness: .42, metalness: .45, side: T.DoubleSide }), cloth = std({ color: '#a07a4c', side: T.DoubleSide });
   const hw = G.w / 2, hd = G.d / 2, px = hw - .5, pz = hd - .5;
   const tier = (a, b, y0, c, e, y1) => { // sloped roof band from an a x b rectangle up to c x e
@@ -82,8 +82,6 @@ function gazebo(d, g, out) {
     const z = s * pz; box(.42, G.eave - .3, .42, frame, x, (G.eave - .3) / 2, z, q); box(1, .06, 1, frame, x, .04, z, q);
     for (const k of x ? [-Math.sign(x)] : [-1, 1]) { const u = new T.Mesh(new T.CylinderGeometry(.85, .34, 3.7, 9, 1, true), cloth), v = new T.Mesh(new T.CylinderGeometry(.34, .58, 2.7, 9, 1, true), cloth); u.position.set(x + k * .42, 5.05, z); v.position.set(x + k * .32, 1.85, z); for (const m of [u, v]) { m.scale.z = .5; m.castShadow = true; q.add(m); } }
   }
-  if (d.gazLights) { const bulb = new T.MeshBasicMaterial({ color: '#ffdca0' }), sg = new T.SphereGeometry(.12, 6, 5); for (let i = 0; i < 15; i++) for (const s of [-1, 1]) { const b = new T.Mesh(sg, bulb); b.position.set(lerp(-px, px, i / 14), 6.7 - Math.sin(i / 14 * Math.PI * 4) ** 2 * .35, s * (pz - .3)); q.add(b); }
-    const l = new T.PointLight('#ffc680', 0, 34, 2); l.position.set(0, 6, 0); l.userData.k = 1.5; q.add(l); out.lights.push(l); }
 }
 
 // Winding slate path: planters beside the house -> between the patio and the fence -> round the
@@ -123,8 +121,8 @@ function slatePath(d, g, out, Z) {
 function extras(d) {
   const g = new T.Group(), wood = std({ color: '#6a4b35' }), dark = std({ color: '#2e2c2a', roughness: .6 }), cream = std({ color: '#efe9db' }), out = { root: g, lights: [], glow: [] };
   const P = window.SITE.patio;
-  gazebo(d, g, out);
-  const table = new T.Group(); table.position.set(6, .05, 8); g.add(table); box(7, .25, 3.4, std({ color: '#a5835c' }), 0, 2.4, 0, table); for (const x of [-2.8, 2.8]) box(.3, 2.3, 2.6, dark, x, 1.2, 0, table);
+  gazebo(g);
+  const table = new T.Group(); table.position.set(4.6, .05, 4.9); g.add(table); box(7, .25, 3.4, std({ color: '#a5835c' }), 0, 2.4, 0, table); for (const x of [-2.8, 2.8]) box(.3, 2.3, 2.6, dark, x, 1.2, 0, table);
   for (const x of [-2, 2]) for (const s of [-1, 1]) { box(1.7, .3, 1.7, dark, x, 1.4, s * 2.7, table); box(1.7, 1.8, .2, dark, x, 2.3, s * 3.5, table); for (const q of [-.7, .7]) box(.12, 1.3, 1.4, dark, x + q, .7, s * 2.7, table); }
   box(.15, 8, .15, cream, 0, 4, 0, table); const um = new T.Mesh(new T.ConeGeometry(4.8, 1.5, 8), cream); um.position.y = 8.2; um.castShadow = true; table.add(um);
   const chair = (c) => { const b = std({ color: '#2f8f9b' }); box(2, .2, 2, b, 0, 1.2, 0, c); const k = box(2, 2.6, .18, b, 0, 2.2, -1, c); k.rotation.x = -.35; for (const q of [-1.05, 1.05]) { box(.35, .15, 2.2, b, q, 2, 0, c); box(.2, 2, .2, b, q, 1, .9, c); } };

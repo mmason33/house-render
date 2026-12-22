@@ -12,7 +12,7 @@ function zones(d) {
   const toPool = (x, z) => [(x - d.x) * c + (z - d.z) * s, -(x - d.x) * s + (z - d.z) * c];
   const poolDist = (x, z) => { const [u, v] = toPool(x, z); return rectDist(u, v, -d.len / 2 - edge, d.len / 2 + edge, -d.wid / 2 - edge, d.wid / 2 + edge); };
   const house = (x, z) => Math.min(rectDist(x, z, H.x0, H.x1, H.z0, H.z1), rectDist(x, z, A.x0, A.x1, A.z0, A.z1));
-  const gz = P.z - d.gaz, building = (x, z) => Math.min(house(x, z), rectDist(x, z, G.x - G.w / 2, G.x + G.w / 2, gz - G.d, gz));
+  const gz = P.z - G.fromEdge, building = (x, z) => Math.min(house(x, z), rectDist(x, z, G.x - G.w / 2, G.x + G.w / 2, gz - G.d, gz));
   const blocked = (x, z, pad = 0) => poolDist(x, z) <= pad || rectDist(x, z, 0, P.x, 0, P.z) <= pad || lineDist(x, z, S.fence) < .5 + pad;
   const room = ([x, z]) => poolDist(x, z) > 8 && building(x, z) >= PIT_CLEAR;
   const spots = [[0, 58], [-14, 60], [-32, 48], [-32, 20], [-20, 78], [-5, 85], [-30, 98]], pit = spots.find(room) || null;
