@@ -123,14 +123,15 @@ $('shot').onclick = () => { frame(true); $('view').toBlob(b => { const a = mk('a
 // ---------- camera
 const o = { t: new T.Vector3(), r: 90, a: 0, e: .5 }; let goal = null, dirty = true;
 const VIEWS = { // name: camera position, look-at
-  Yard: () => [[20, 34, 92], [-12, 0, 20]], Overhead: () => [[0, 158, 44.1], [0, 0, 44]], 'From the gazebo': () => [[18, 5.6, S.patio.z - S.gazebo.fromEdge - 7], [d.x + 2, .5, d.z]], 'Slate path': () => [[14, 13, 60], [39, 0, 14]], 'Fire pit': () => { const [x, z] = ext.pit || [0, 58]; return [[x - 13, 8, z + 19], [x + 3, 1, z - 5]]; }, 'Shed': () => [[-6, 15, 52], [-31, 3, 92]], 'Upstairs window': () => [[7, 15.5, 1.5], [d.x + 1, 0, d.z + 3]],
+  Yard: () => [[4, 70, -42], [-8, 0, 50]], Overhead: () => [[0, 172, 54.1], [0, 0, 54]], 'Shed': () => [[-6, 15, 52], [-31, 3, 92]], 'From the gazebo': () => [[18, 5.6, S.patio.z - S.gazebo.fromEdge - 7], [d.x + 2, .5, d.z]], 'Slate path': () => [[14, 13, 60], [39, 0, 14]], 'Fire pit': () => { const [x, z] = ext.pit || [0, 58]; return [[x - 13, 8, z + 19], [x + 3, 1, z - 5]]; }, 'Upstairs window': () => [[7, 15.5, 1.5], [d.x + 1, 0, d.z + 3]],
   'Across the pool': () => { const a = d.rot * Math.PI / 180, k = d.wid / 2 + 13, at = (u, y, v) => [d.x + u * Math.cos(a) - v * Math.sin(a), y, d.z + u * Math.sin(a) + v * Math.cos(a)]; return [at(-9, 6.5, k), at(5, 2.5, -24)]; }, 'From the hill': () => [[-72, 27, 62], [2, 0, 32]],
   'Front of house': () => [[15, 6, -94], [13, 9.5, -42]], 'Flower bed': () => [[47, 5, -77], [23, 6.5, -45]] };
 const setGoal = ([p, t], jump) => { const v = new T.Vector3(...p).sub(new T.Vector3(...t)), g = { t: new T.Vector3(...t), r: v.length(), a: Math.atan2(v.x, v.z), e: Math.asin(v.y / v.length()) };
   const asp = cam.aspect; if (asp < 1 && g.e > .2 && g.r > 60) g.r *= Math.min(1.35, 1 / asp); while (g.a - o.a > Math.PI) g.a -= 2 * Math.PI; while (g.a - o.a < -Math.PI) g.a += 2 * Math.PI; if (jump || matchMedia('(prefers-reduced-motion:reduce)').matches) { o.t.copy(g.t); o.r = g.r; o.a = g.a; o.e = g.e; goal = null; } else goal = g; dirty = true; };
 for (const n in VIEWS) { const b = mk('button', { textContent: n }); b.onclick = () => setGoal(VIEWS[n]()); $('cams').append(b); }
+const street = () => cam.position.z < -44 && cam.position.y < 45; // down in front of the house, not looking over the roof into the yard
 const place = () => { o.e = Y.clamp(o.e, -.25, 1.5705); o.r = Y.clamp(o.r, 6, 230); o.t.x = Y.clamp(o.t.x, -90, 70); o.t.z = Y.clamp(o.t.z, -60, 140); o.t.y = Y.clamp(o.t.y, 0, 25); cam.position.set(o.t.x + o.r * Math.sin(o.a) * Math.cos(o.e), o.t.y + o.r * Math.sin(o.e), o.t.z + o.r * Math.cos(o.a) * Math.cos(o.e)); cam.position.y = Math.max(cam.position.y, Y.ground(cam.position.x, cam.position.z) + 3); cam.lookAt(o.t); cam.updateMatrixWorld();
-  const tz = cam.position.z < -48 ? -45 : 25; if (sunL.target.position.z !== tz) { sunL.target.position.z = tz; light(); } }; // shadows follow to the street side
+  const tz = street() ? -45 : 25; if (sunL.target.position.z !== tz) { sunL.target.position.z = tz; light(); } }; // shadows follow to the street side
 const cv = $('view'), ptr = new Map(), ray = new T.Raycaster(); let moving = false, grab = null, moved = false;
 const hit = (e) => { const r = cv.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam); return ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3()); };
 $('move').onclick = () => { moving = !moving; $('move').setAttribute('aria-pressed', moving); $('move').textContent = moving ? 'Done moving' : 'Move pool'; if (moving) { setGoal(VIEWS.Overhead()); say(''); } };
@@ -154,7 +155,7 @@ side.addEventListener('change', () => setFull(side.matches)); setFull(side.match
 const lm = new T.LineBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true }), lines = new T.LineSegments(new T.BufferGeometry(), lm); lines.renderOrder = 9; lines.frustumCulled = false; scene.add(lines);
 const lab = [...Array(6)].map((_, i) => { const s = mk('span'); if (i < 2) s.className = 'p'; $('labels').append(s); return s; });
 function measure() {
-  const show = dims && cam.position.z > -40; lines.visible = show; const c = corners(), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], M = [], seg = [], pts = along(8);
+  const show = dims && !street(); lines.visible = show; const c = corners(), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], M = [], seg = [], pts = along(8);
   M.push([mid(c[0], c[1]), num(d.len) + ' ft'], [mid(c[1], c[2]), num(d.wid) + ' ft']);
   const w = pts.reduce((a, b) => b[0] < a[0] ? b : a); if (F.wall > 0) { seg.push([S.wall.face, w[1]], w); M.push([mid([S.wall.face, w[1]], w), ft(F.wall) + ' to block wall']); }
   const h = pts.reduce((a, b) => b[1] < a[1] ? b : a), hx = Y.clamp(d.x, S.house.x0, S.house.x1); if (h[1] > 0 && hx > d.x - d.len / 2 && hx < d.x + d.len / 2) { seg.push([hx, 0], [hx, h[1]]); M.push([[hx, h[1] * .45], ft(h[1]) + ' to house']); }
