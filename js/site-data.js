@@ -5,7 +5,8 @@
 //
 // Sources: "owner" = given by the owner. "video" = measured from a camera
 // reconstruction of the walkthrough video, scaled to the patio. "sat" = traced from
-// satellite view, scaled to the patio. "eye" = estimated from photos.
+// satellite view, scaled to the patio. "eye" = estimated from photos. "photo" = worked out
+// from the angles in photos taken after the yard was graded; good to roughly 5 to 10 ft.
 window.SITE = {
   lat: 38.4,
   azX: 145.8,                                        // compass bearing of +x (sat)
@@ -18,12 +19,19 @@ window.SITE = {
   windows: [                                         // back wall: x0, x1, y0, y1 (video)
     [3, 11, 3.6, 7.1], [3.5, 11, 13, 17.4], [31, 34.6, 4.4, 7.1]],
   slider: [17.6, 25, 0.2, 7.1],                      // video
+  // A satellite measurement from the patio corner agrees with the wall face to about 2 ft.
   wall: { face: -47, t: 3, z0: -73, z1: 79, h: 5.1 },// face and height video; ends sat
   hill: { toe: -52, crest: -77, h0: 5.5, h1: 18.5 }, // video
-  // Edge of the cleared ground (sat). Trees start outside this line.
-  clearing: [[50,-12],[43,14],[41,32],[31,46],[14,63],[8,79],[19,101],[4,116],[-9,126],[-19,148],
-    [-42,140],[-50,129],[-84,129],[-100,122],[-92,98],[-79,74],[-79,40],[-84,23],[-92,2],[-86,-40],
-    [-70,-74],[-52,-76],[-24,-84],[21,-86],[60,-74],[58,-45]],
-  // Where the level pad ends on the downhill side (sat)
-  edge: [[43,-12],[43,14],[41,32],[31,46],[14,63],[8,79],[17,99],[4,114],[-9,124],[-22,140]],
+  // Black metal fence around the graded yard (photo). The last two points, joining it to
+  // the end of the block wall, are assumed: no photo shows that stretch.
+  fence: [[35.7,-16],[54,-16],[54,8],[41,30],[10,84],[-15,105],[-46,105],[-46,79]],
+  gate: [[-46.9,-37],[-17,-37]],
+  // Stock-tank planters along the fence beside the house (photo): x, z, length, turn in degrees
+  planters: [[51,-5,8,90],[51,5,8,90]],
+  // Edge of the level ground. Downhill side is about 3 ft outside the fence (photo), the rest
+  // is from satellite view. The bank falls away outside this line.
+  clearing: [[57,-18],[57,9],[44,32],[13,86],[-13,108.5],[-46,109],[-50,129],[-84,129],[-100,122],[-92,98],[-79,74],[-79,40],[-84,23],[-92,2],[-86,-40],
+    [-70,-74],[-52,-76],[-24,-84],[21,-86],[60,-74],[60,-45]],
+  // Where the level pad ends on the downhill side (photo)
+  edge: [[57,-18],[57,9],[44,32],[13,86],[-13,108.5],[-46,109]],
 };

@@ -86,18 +86,61 @@ function gazebo(d, g, out) {
     const l = new T.PointLight('#ffc680', 0, 34, 2); l.position.set(0, 6, 0); l.userData.k = 1.5; q.add(l); out.lights.push(l); }
 }
 
+// Winding slate path: patio side -> between patio and pool -> sitting circle out in the yard.
+// It bends around the pool and deck wherever they are moved.
+function slatePath(d, g, out, [ex, ez]) {
+  let seed = 77; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, P = window.SITE.patio;
+  const a = d.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), half = 1.9, edge = d.deck > 0 ? d.deck + 1 : 1;
+  const toPool = (x, z) => [(x - d.x) * c + (z - d.z) * s, -(x - d.x) * s + (z - d.z) * c];
+  const blocked = (x, z, pad = 0) => { const [u, v] = toPool(x, z); return Math.abs(u) < d.len / 2 + edge + pad && Math.abs(v) < d.wid / 2 + edge + pad || x > -pad && x < P.x + pad && z > -pad && z < P.z + pad; };
+  const around = ([x, z]) => { const [u, v] = toPool(x, z), U = d.len / 2 + edge + half + .6, V = d.wid / 2 + edge + half + .6; if (Math.abs(u) >= U || Math.abs(v) >= V) return [x, z];
+    const [p, q] = U - Math.abs(u) < V - Math.abs(v) ? [Math.sign(u) * U || U, v] : [u, Math.sign(v) * V || V]; return [d.x + p * c - q * s, d.z + p * s + q * c]; };
+  const end = d.firepit ? 7.4 : 4.6, way = [[1, 7], [-4, 11], [-7, 18], [-3.8, 25], [-7, 32], [-3.5, 39], [-7, 45]].filter(([x, z]) => z < ez - 6).map(p => [p, around(p)]).filter(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 4).map(p => p[1]), last = way[way.length - 1] || [0, 7], far = Math.hypot(ex - last[0], ez - last[1]) || 1;
+  if (!way.length) way.push(last);
+  way.push([ex + (last[0] - ex) * end / far, ez + (last[1] - ez) * end / far]);
+  const curve = new T.CatmullRomCurve3(way.map(([x, z]) => new T.Vector3(x, 0, z)), false, 'centripetal'), n = Math.round(curve.getLength() / 1.6);
+  const pos = [], col = [], tones = ['#5c6870', '#6b7780', '#4d5960', '#6a6675', '#5f7068', '#7d6f63'].map(h => new T.Color(h));
+  const stone = (q) => { // rounded slab from a rough outline, 1.5 in proud of the soil
+    const m = q.reduce((r, p) => [r[0] + p[0] / q.length, r[1] + p[1] / q.length], [0, 0]); if (blocked(...m, .5)) return;
+    const o = q.map(p => [lerp(m[0], p[0], .9), lerp(m[1], p[1], .9)]), r = o.flatMap((p, i) => { const b = o[(i + o.length - 1) % o.length], e = o[(i + 1) % o.length]; return [b, e].map(w => { const t = .16 + rand() * .12; return [lerp(p[0], w[0], t), lerp(p[1], w[1], t)]; }); });
+    const tone = tones[rand() * tones.length | 0].clone().multiplyScalar(.85 + rand() * .35), y = .03 + rand() * .03;
+    r.forEach((p, i) => { const e = r[(i + 1) % r.length]; pos.push(m[0], y, m[1], p[0], y, p[1], e[0], y, e[1], p[0], y, p[1], p[0], -.2, p[1], e[0], -.2, e[1], p[0], y, p[1], e[0], -.2, e[1], e[0], y, e[1]); for (let k = 0; k < 9; k++) col.push(tone.r, tone.g, tone.b); });
+  };
+  const rows = [...Array(n + 1)].map((_, i) => { const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n); return [-1, -.34, .34, 1].map(k => { const w = k * half + (rand() - .5) * .55, f = (rand() - .5) * .7; return [p.x - t.z * w + t.x * f, p.z + t.x * w + t.z * f]; }); });
+  for (let i = 0; i < n; i++) { const A = rows[i], B = rows[i + 1], joined = rand() * 4 | 0; for (let j = 0; j < 3; j++) { const k = joined === j && j < 2 ? j + 2 : j + 1; stone([A[j], A[k], B[k], B[j]]); if (k === j + 2) j++; } }
+  if (!d.firepit) for (const [r0, r1, m] of [[0, 1.5, 5], [1.5, 3, 9], [3, 4.5, 13]]) { if (!r0) { stone([...Array(m)].map((_, i) => [ex + Math.cos(i / m * 6.283) * r1, ez + Math.sin(i / m * 6.283) * r1])); continue; } for (let i = 0; i < m; i++) { const q = (r, k) => [ex + Math.cos(k / m * 6.283 + r0) * r, ez + Math.sin(k / m * 6.283 + r0) * r]; stone([q(r0, i), q(r1, i), q(r1, i + 1), q(r0, i + 1)]); } }
+  // a couple of stepping stones across to the pool deck
+  const mid = curve.getPointAt(.42), [mu, mv] = toPool(mid.x, mid.z), du = d.len / 2 + edge, dv = d.wid / 2 + edge, near = [Math.min(du, Math.max(-du, mu)), Math.min(dv, Math.max(-dv, mv))], nx = d.x + near[0] * c - near[1] * s, nz = d.z + near[0] * s + near[1] * c, gap = Math.hypot(nx - mid.x, nz - mid.z);
+  if (gap < 14) for (let k = half + 1; k < gap; k += 1.9) { const x = lerp(mid.x, nx, k / gap), z = lerp(mid.z, nz, k / gap); stone([[x - .8, z - 1.1], [x + .8, z - .9], [x + .7, z + 1.1], [x - .9, z + 1]]); }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+  const slate = new T.Mesh(geo, std({ vertexColors: true, roughness: .75, side: T.DoubleSide })); slate.receiveShadow = true; g.add(slate);
+  // thyme, lavender and little lanterns along the edges
+  const tuft = [], iron = std({ color: '#26231f' }), glow = std({ color: '#ffe2ad', emissive: '#ffb65c', emissiveIntensity: 0 }); out.glow.push(glow);
+  for (let i = 1; i < n; i++) { const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n);
+    for (const k of [-1, 1]) for (let j = 0; j < 2; j++) { if (rand() < .3) continue; const w = k * (half + .55 + rand() * .7), x = p.x - t.z * w + (rand() - .5), z = p.z + t.x * w + (rand() - .5), r = .2 + rand() * .32; if (blocked(x, z, r)) continue; tuft.push([x, r * .2, z, r, r * .6, 0]);
+      if (rand() > .55) for (let q = 0; q < 9; q++) tuft.push([x + (rand() - .5) * r * 1.6, r * .9 + rand() * .3, z + (rand() - .5) * r * 1.6, .06, .3 + rand() * .22, 1]); }
+    if (i % 6 === 3) { const w = (i % 12 === 3 ? 1 : -1) * (half + .5), x = p.x - t.z * w, z = p.z + t.x * w; if (!blocked(x, z, .3)) { box(.1, 1.3, .1, iron, x, .55, z, g); box(.34, .4, .34, glow, x, 1.35, z, g); box(.5, .08, .5, iron, x, 1.6, z, g); } } }
+  const plants = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), std({ color: '#ffffff' }), tuft.length), at = new T.Object3D(), hue = new T.Color();
+  tuft.forEach(([x, y, z, r, h, flower], i) => { at.position.set(x, y, z); at.scale.set(r, h, r); at.rotation.y = i; at.updateMatrix(); plants.setMatrixAt(i, at.matrix); plants.setColorAt(i, hue.set(flower ? ['#8468b5', '#9a7cc8'][i % 2] : ['#6d8a45', '#7f9a55', '#5b7a3c'][i % 3])); });
+  plants.castShadow = true; plants.frustumCulled = false; g.add(plants);
+  for (const q of [.3, .75]) { const p = curve.getPointAt(q), l = new T.PointLight('#ffb65c', 0, 22, 2); l.position.set(p.x, 1.8, p.z); l.userData.k = .9; g.add(l); out.lights.push(l); }
+}
+
 function extras(d) {
-  const g = new T.Group(), wood = std({ color: '#6a4b35' }), dark = std({ color: '#2e2c2a', roughness: .6 }), cream = std({ color: '#efe9db' }), out = { root: g, lights: [] };
+  const g = new T.Group(), wood = std({ color: '#6a4b35' }), dark = std({ color: '#2e2c2a', roughness: .6 }), cream = std({ color: '#efe9db' }), out = { root: g, lights: [], glow: [] };
   const P = window.SITE.patio;
   gazebo(d, g, out);
   const table = new T.Group(); table.position.set(6, .05, 8); g.add(table); box(7, .25, 3.4, std({ color: '#a5835c' }), 0, 2.4, 0, table); for (const x of [-2.8, 2.8]) box(.3, 2.3, 2.6, dark, x, 1.2, 0, table);
   for (const x of [-2, 2]) for (const s of [-1, 1]) { box(1.7, .3, 1.7, dark, x, 1.4, s * 2.7, table); box(1.7, 1.8, .2, dark, x, 2.3, s * 3.5, table); for (const q of [-.7, .7]) box(.12, 1.3, 1.4, dark, x + q, .7, s * 2.7, table); }
   box(.15, 8, .15, cream, 0, 4, 0, table); const um = new T.Mesh(new T.ConeGeometry(4.8, 1.5, 8), cream); um.position.y = 8.2; um.castShadow = true; table.add(um);
-  if (d.firepit) { const f = new T.Group(); const a = d.rot * Math.PI / 180, free = ([x, z]) => { const u = x - d.x, v = z - d.z; return Math.abs(u * Math.cos(a) + v * Math.sin(a)) > d.len / 2 + d.deck + 9 || Math.abs(-u * Math.sin(a) + v * Math.cos(a)) > d.wid / 2 + d.deck + 9; };
-    const [fx, fz] = [[-13, 20], [-32, 45], [-32, 20], [-20, 75], [-5, 85], [-30, 100]].find(free) || [-32, 5]; f.position.set(fx, 0, fz); g.add(f); const pad = new T.Mesh(new T.CylinderGeometry(7.5, 7.5, .2, 40), std({ color: '#a59c8d' })); pad.receiveShadow = true; pad.position.y = -.02; f.add(pad);
+  const chair = (c) => { const b = std({ color: '#2f8f9b' }); box(2, .2, 2, b, 0, 1.2, 0, c); const k = box(2, 2.6, .18, b, 0, 2.2, -1, c); k.rotation.x = -.35; for (const q of [-1.05, 1.05]) { box(.35, .15, 2.2, b, q, 2, 0, c); box(.2, 2, .2, b, q, 1, .9, c); } };
+  const a = d.rot * Math.PI / 180, free = ([x, z]) => { const u = x - d.x, v = z - d.z; return Math.abs(u * Math.cos(a) + v * Math.sin(a)) > d.len / 2 + d.deck + 9 || Math.abs(-u * Math.sin(a) + v * Math.cos(a)) > d.wid / 2 + d.deck + 9; };
+    const [fx, fz] = [[-14, 56], [-13, 20], [-32, 45], [-32, 20], [-20, 75], [-5, 85], [-30, 100]].find(free) || [-32, 5];
+  if (d.path) { slatePath(d, g, out, [fx, fz]); if (!d.firepit) for (const s of [-1, 1]) { const c = new T.Group(); c.position.set(fx + s * 2, .05, fz + 1.4); c.rotation.y = Math.PI - s * .35; g.add(c); chair(c); } }
+  if (d.firepit) { const f = new T.Group(); f.position.set(fx, 0, fz); g.add(f); const pad = new T.Mesh(new T.CylinderGeometry(7.5, 7.5, .2, 40), std({ color: '#a59c8d' })); pad.receiveShadow = true; pad.position.y = -.02; f.add(pad);
     const ring = new T.Mesh(new T.CylinderGeometry(2, 2.1, 1.5, 20, 1, true), std({ map: tex.ledger, side: T.DoubleSide })); ring.position.y = .75; ring.castShadow = true; f.add(ring); const cap = new T.Mesh(new T.TorusGeometry(1.95, .22, 6, 24), std({ color: '#d9ceb6' })); cap.rotation.x = Math.PI / 2; cap.position.y = 1.5; f.add(cap);
     for (let i = 0; i < 4; i++) { const fl = new T.Mesh(new T.ConeGeometry(.35, 1.3 + rnd() * .6, 6), new T.MeshBasicMaterial({ color: ['#ff9b2e', '#ffc84a'][i % 2] })); fl.position.set(rnd() - .5, 1.7, rnd() - .5); f.add(fl); }
-    for (let i = 0; i < 4; i++) { const a = i * 1.35 + .6, c = new T.Group(); c.position.set(Math.cos(a) * 5.4, .1, Math.sin(a) * 5.4); c.rotation.y = -a - Math.PI / 2; f.add(c); const b = std({ color: '#2f8f9b' }); box(2, .2, 2, b, 0, 1.2, 0, c); const k = box(2, 2.6, .18, b, 0, 2.2, -1, c); k.rotation.x = -.35; for (const q of [-1.05, 1.05]) { box(.35, .15, 2.2, b, q, 2, 0, c); box(.2, 2, .2, b, q, 1, .9, c); } }
+    for (let i = 0; i < 4; i++) { const a = i * 1.35 + .6, c = new T.Group(); c.position.set(Math.cos(a) * 5.4, .1, Math.sin(a) * 5.4); c.rotation.y = -a - Math.PI / 2; f.add(c); chair(c); }
     const l = new T.PointLight('#ff8a30', 0, 30, 2); l.position.set(0, 2.6, 0); l.userData.k = 2; f.add(l); out.lights.push(l); }
   // pieces that follow the pool
   const q = new T.Group(); q.position.set(d.x, 0, d.z); q.rotation.y = -d.rot * Math.PI / 180; g.add(q); const hl = d.len / 2, hw = d.wid / 2, k = Math.max(d.deck, 0) + 1;
