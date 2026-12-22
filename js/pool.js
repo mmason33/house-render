@@ -1,0 +1,94 @@
+// Builds the proposed pool and backyard extras from a plain design object.
+(() => {
+const T = THREE, { tex, std, box, cut, hole, lerp, clamp, canvasTex, speck, rnd } = window.Yard;
+const WATER = { // water look by plaster colour: floor, water tint
+  white: ['#e8f1ef', '#4fc3d6'], blue: ['#7fa9bd', '#1f7fae'], dark: ['#3c5566', '#123e63'], green: ['#8fa796', '#2c8f86'] };
+const DECK = { match: null, travertine: '#d6c6a8', grey: '#9d9d9b', sand: '#c8b08a' };
+const LIGHT = { white: '#cfeaff', blue: '#2a6bff', green: '#22ff6a', purple: '#a63bff', red: '#ff3b3b' };
+const caustic = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h); const pts = [...Array(34)].map(() => [rnd() * w, rnd() * h]), im = g.getImageData(0, 0, w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let a = 1e9, b = 1e9; for (const q of pts) { let dx = Math.abs(x - q[0]), dy = Math.abs(y - q[1]); dx = Math.min(dx, w - dx); dy = Math.min(dy, h - dy); const d = Math.sqrt(dx * dx + dy * dy); if (d < a) { b = a; a = d; } else if (d < b) b = d; } const v = Math.pow(clamp(1 - (b - a) / 11, 0, 1), 2.4) * 255, i = (y * w + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; }
+  g.putImageData(im, 0, 0);
+}, 1 / 9, 1 / 9);
+const ripple = canvasTex(256, 256, (g, w, h) => {
+  const im = g.getImageData(0, 0, w, h), H = (x, y) => { let s = 0; for (const [a, b, p, k] of [[3, 2, 0, 1], [-2, 5, 1.7, .8], [6, -3, 4, .5], [7, 6, 2, .4], [-9, 4, 5, .3], [11, -8, .6, .22]]) s += k * Math.sin((a * x / w + b * y / h) * 2 * Math.PI + p); return s; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; im.data[i] = 128 + (H(x - 1, y) - H(x + 1, y)) * 210; im.data[i + 1] = 128 + (H(x, y - 1) - H(x, y + 1)) * 210; im.data[i + 2] = 255; im.data[i + 3] = 255; } g.putImageData(im, 0, 0);
+}, 1 / 12, 1 / 12, false);
+const tile = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#1c2a33'; g.fillRect(0, 0, w, h); for (let y = 0; y < 2; y++) for (let x = 0; x < 8; x++) { g.fillStyle = ['#2b4b5c', '#35586a', '#223e4e', '#3d6273'][rnd() * 4 | 0]; g.fillRect(x * 32 + 1, y * 32 + 1, 30, 30); } }, .5, 2);
+
+function planeUV(w, d) { const g = new T.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w, u.getY(i) * d); return g; }
+
+function build(d) {
+  const root = new T.Group(); root.position.set(d.x, 0, d.z); root.rotation.y = -d.rot * Math.PI / 180;
+  const L = d.len, W = d.wid, D = d.depth, hl = L / 2, hw = W / 2, wl = -.35, out = { root, lights: [], falls: [] };
+  const [floorC, waterC] = WATER[d.finish];
+  hole.c.value.set(d.x, d.z); hole.r.value.set(Math.cos(d.rot * Math.PI / 180), Math.sin(d.rot * Math.PI / 180)); hole.h.value.set(hl + .02, hw + .02);
+  const shell = std({ color: floorC, roughness: .8, emissive: '#bfefff', emissiveMap: caustic, emissiveIntensity: .35, side: T.DoubleSide }); out.shell = shell;
+  // floor: 3.5 ft at the shelf end sloping to full depth
+  const shelf = d.shelf ? 6.5 : 0, xs = [-hl, hl - shelf - L * .3, hl - shelf], ys = [-D, -D * .9, -3.5];
+  if (D < 4) ys.fill(-D);
+  const quad = (a, b, c, e, m = shell) => { const g = new T.BufferGeometry(); const v = [a, b, c, a, c, e]; g.setAttribute('position', new T.Float32BufferAttribute(v.flat(), 3)); const wall = Math.abs(a[0] - c[0]) < .01 ? 0 : Math.abs(a[2] - c[2]) < .01 ? 2 : 1; g.setAttribute('uv', new T.Float32BufferAttribute(v.flatMap(p => wall === 0 ? [p[2], p[1]] : wall === 2 ? [p[0], p[1]] : [p[0], p[2]]), 2)); g.computeVertexNormals(); const q = new T.Mesh(g, m); q.receiveShadow = true; root.add(q); return q; };
+  for (let i = 0; i < 2; i++) quad([xs[i], ys[i], -hw], [xs[i], ys[i], hw], [xs[i + 1], ys[i + 1], hw], [xs[i + 1], ys[i + 1], -hw]);
+  if (shelf) { quad([xs[2], -1.1, -hw], [xs[2], -1.1, hw], [hl, -1.1, hw], [hl, -1.1, -hw]); quad([xs[2], ys[2], -hw], [xs[2], ys[2], hw], [xs[2], -1.1, hw], [xs[2], -1.1, -hw]); }
+  quad([-hl, -D, -hw], [hl, -D, -hw], [hl, .1, -hw], [-hl, .1, -hw]); quad([-hl, -D, hw], [hl, -D, hw], [hl, .1, hw], [-hl, .1, hw]);
+  quad([-hl, -D, -hw], [-hl, -D, hw], [-hl, .1, hw], [-hl, .1, -hw]); quad([hl, -D, -hw], [hl, -D, hw], [hl, .1, hw], [hl, .1, -hw]);
+  // steps in the shallow end
+  for (let i = 0; i < 3; i++) box(1.2, .9, shelf ? 5 : W * .6, shell, hl - shelf - .6 - i * 1.2, -1.5 - i * .75, 0, root);
+  // waterline tile
+  const tm = std({ map: tile, roughness: .25 }); for (const s of [-1, 1]) { box(L, .55, .06, tm, 0, -.2, s * (hw - .03), root); box(.06, .55, W, tm, s * (hl - .03), -.2, 0, root); }
+  // coping
+  const cop = std({ color: '#d9ceb6', roughness: .75 }); for (const s of [-1, 1]) { box(L + 2, .2, 1, cop, 0, .16, s * (hw + .5), root); box(1, .2, W, cop, s * (hl + .5), .16, 0, root); }
+  // deck
+  if (d.deck > 0) {
+    const col = DECK[d.deckFinish], dm = cut(std(col ? { color: col, map: d.deckFinish === 'travertine' ? tex.stamped : null, roughness: .85 } : { map: tex.stamped })), k = d.deck + 1;
+    const dg = box(L + 2 * k, .4, W + 2 * k, dm, 0, -.13, 0, root); dg.castShadow = false;
+  }
+  // water
+  const wm = new T.MeshPhysicalMaterial({ color: waterC, transparent: true, opacity: d.finish === 'dark' ? .8 : .62, roughness: .05, metalness: 0, normalMap: ripple, normalScale: new T.Vector2(.22, .22), envMapIntensity: 1.1, depthWrite: false }); out.water = wm; out.ripple = ripple; out.caustic = caustic;
+  const wat = new T.Mesh(planeUV(L, W), wm); wat.position.y = wl; wat.renderOrder = 2; root.add(wat);
+  const stone = std({ map: tex.ledger });
+  const fallM = new T.MeshStandardMaterial({ color: '#dff4fb', transparent: true, opacity: .55, roughness: .2, side: T.DoubleSide, depthWrite: false });
+  const fall = (w, x, y0, y1, z, s) => { const g = new T.PlaneGeometry(w, 1, 1, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = .5 - p.getY(i); p.setXYZ(i, p.getX(i), lerp(y0, y1, t * t), z + s * Math.sqrt(t) * .1 + s * t * .8); } g.computeVertexNormals(); const m = new T.Mesh(g, fallM); m.position.x = x; m.renderOrder = 3; root.add(m); };
+  // raised wall along the yard side
+  if (d.wall > 0) { const h = d.wall; box(L, h + .3, 1.4, stone, 0, h / 2, hw + .7, root); box(L + .5, .22, 1.9, cop, 0, h + .2, hw + .7, root); for (let i = 0; i < d.falls; i++) { const x = (i - (d.falls - 1) / 2) * L / Math.max(2, d.falls); box(2.3, .15, .3, std({ color: '#777', metalness: .8, roughness: .3 }), x, h - .15, hw - .05, root); fall(2, x, h - .2, wl, hw - .15, -1); } }
+  // raised spa set into the house-side corner
+  if (d.spa) {
+    const s = 7.5, cx = -hl + s / 2, cz = -hw + s / 2 - 2, h = 1.5, g = new T.Group(); g.position.set(cx, 0, cz); root.add(g);
+    box(s, D + h, .8, stone, 0, (h - D) / 2, s / 2 - .4, g); box(s, D + h, .8, stone, 0, (h - D) / 2, -s / 2 + .4, g); for (const q of [-1, 1]) box(.8, D + h, s - 1.6, stone, q * (s / 2 - .4), (h - D) / 2, 0, g);
+    box(s - 1.6, .3, s - 1.6, shell, 0, -2, 0, g); box(s - 1.6, .3, 1.4, shell, 0, -.4, -s / 2 + 1.5, g);
+    const sw = new T.Mesh(planeUV(s - 1.6, s - 1.6), wm); sw.position.y = h - .3; sw.renderOrder = 2; g.add(sw);
+    for (const q of [-1, 1]) box(1.2, .22, s, cop, q * (s / 2 - .4), h + .1, 0, g); box(s, .22, 1.2, cop, 0, h + .1, -s / 2 + .4, g); for (const q of [-1, 1]) box(s / 2 - 1.2, .22, 1.2, cop, q * (s / 4 + .6), h + .1, s / 2 - .4, g);
+    fall(2.4, cx, h - .15, wl, cz + s / 2, 1);
+    const l = new T.PointLight(LIGHT[d.light], 0, 14, 2); l.position.set(0, .2, 0); g.add(l); out.lights.push(l);
+  }
+  for (const x of [-.3, .3]) { const l = new T.PointLight(LIGHT[d.light], 0, 34, 1.6); l.position.set(L * x, -1.7, hw - 1.5); root.add(l); out.lights.push(l); }
+  out.glow = LIGHT[d.light];
+  return out;
+}
+
+function extras(d) {
+  const g = new T.Group(), wood = std({ color: '#6a4b35' }), dark = std({ color: '#2e2c2a', roughness: .6 }), cream = std({ color: '#efe9db' }), out = { root: g, lights: [] };
+  const P = window.SITE.patio;
+  if (d.pergola) { // over the block-wall end of the patio, in front of the sliding door
+    const x0 = 13, x1 = 29, z0 = 1.5, z1 = 13.5; for (const x of [x0, x1]) for (const z of [z0, z1]) box(.55, 9, .55, wood, x, 4.5, z, g);
+    for (const z of [z0, z1]) box(x1 - x0 + 3, .8, .35, wood, (x0 + x1) / 2, 9, z, g); for (let i = 0; i <= 11; i++) box(.2, .6, z1 - z0 + 3, wood, lerp(x0 - .8, x1 + .8, i / 11), 9.6, (z0 + z1) / 2, g);
+    const bulb = new T.MeshBasicMaterial({ color: '#ffdca0' }); for (let i = 0; i < 14; i++) for (const z of [z0, z1]) { const b = new T.Mesh(new T.SphereGeometry(.12, 6, 5), bulb); b.position.set(lerp(x0, x1, i / 13), 8.4 - Math.sin(i / 13 * Math.PI * 3) ** 2 * .4, z); g.add(b); }
+    const l = new T.PointLight('#ffc680', 0, 32, 2); l.position.set(21, 7.6, 7.5); l.userData.k = 1.4; g.add(l); out.lights.push(l);
+  }
+  const table = new T.Group(); table.position.set(8, .05, 21); g.add(table); box(7, .25, 3.4, std({ color: '#a5835c' }), 0, 2.4, 0, table); for (const x of [-2.8, 2.8]) box(.3, 2.3, 2.6, dark, x, 1.2, 0, table);
+  for (const x of [-2, 2]) for (const s of [-1, 1]) { box(1.7, .3, 1.7, dark, x, 1.4, s * 2.7, table); box(1.7, 1.8, .2, dark, x, 2.3, s * 3.5, table); for (const q of [-.7, .7]) box(.12, 1.3, 1.4, dark, x + q, .7, s * 2.7, table); }
+  box(.15, 8, .15, cream, 0, 4, 0, table); const um = new T.Mesh(new T.ConeGeometry(4.8, 1.5, 8), cream); um.position.y = 8.2; um.castShadow = true; table.add(um);
+  if (d.firepit) { const f = new T.Group(); const a = d.rot * Math.PI / 180, free = ([x, z]) => { const u = x - d.x, v = z - d.z; return Math.abs(u * Math.cos(a) + v * Math.sin(a)) > d.len / 2 + d.deck + 9 || Math.abs(-u * Math.sin(a) + v * Math.cos(a)) > d.wid / 2 + d.deck + 9; };
+    const [fx, fz] = [[-13, 20], [-32, 45], [-32, 20], [-20, 75], [-5, 85], [-30, 100]].find(free) || [-32, 5]; f.position.set(fx, 0, fz); g.add(f); const pad = new T.Mesh(new T.CylinderGeometry(7.5, 7.5, .2, 40), std({ color: '#a59c8d' })); pad.receiveShadow = true; pad.position.y = -.02; f.add(pad);
+    const ring = new T.Mesh(new T.CylinderGeometry(2, 2.1, 1.5, 20, 1, true), std({ map: tex.ledger, side: T.DoubleSide })); ring.position.y = .75; ring.castShadow = true; f.add(ring); const cap = new T.Mesh(new T.TorusGeometry(1.95, .22, 6, 24), std({ color: '#d9ceb6' })); cap.rotation.x = Math.PI / 2; cap.position.y = 1.5; f.add(cap);
+    for (let i = 0; i < 4; i++) { const fl = new T.Mesh(new T.ConeGeometry(.35, 1.3 + rnd() * .6, 6), new T.MeshBasicMaterial({ color: ['#ff9b2e', '#ffc84a'][i % 2] })); fl.position.set(rnd() - .5, 1.7, rnd() - .5); f.add(fl); }
+    for (let i = 0; i < 4; i++) { const a = i * 1.35 + .6, c = new T.Group(); c.position.set(Math.cos(a) * 5.4, .1, Math.sin(a) * 5.4); c.rotation.y = -a - Math.PI / 2; f.add(c); const b = std({ color: '#2f8f9b' }); box(2, .2, 2, b, 0, 1.2, 0, c); const k = box(2, 2.6, .18, b, 0, 2.2, -1, c); k.rotation.x = -.35; for (const q of [-1.05, 1.05]) { box(.35, .15, 2.2, b, q, 2, 0, c); box(.2, 2, .2, b, q, 1, .9, c); } }
+    const l = new T.PointLight('#ff8a30', 0, 30, 2); l.position.set(0, 2.6, 0); l.userData.k = 2; f.add(l); out.lights.push(l); }
+  // pieces that follow the pool
+  const q = new T.Group(); q.position.set(d.x, 0, d.z); q.rotation.y = -d.rot * Math.PI / 180; g.add(q); const hl = d.len / 2, hw = d.wid / 2, k = Math.max(d.deck, 0) + 1;
+  if (d.loungers && d.deck >= 3) for (let i = 0; i < 2; i++) { const c = new T.Group(); c.position.set(hl + 1 + d.deck / 2, .1, (i - .5) * 7.2 + .4); q.add(c); box(2.1, .25, 4.2, cream, 0, 1, .9, c); const b = box(2.1, .25, 2.4, cream, 0, 1.75, -2, c); b.rotation.x = .7; for (const x of [-.8, .8]) for (const z of [-1, 2.6]) box(.15, 1, .15, dark, x, .5, z, c); }
+  if (d.fence) { const a = hl + k + .5, b = hw + k + .5, m = std({ color: '#111', transparent: true, opacity: .32, side: T.DoubleSide }), pm = dark; for (const s of [-1, 1]) { box(2 * a, 4, .04, m, 0, 2, s * b, q).castShadow = false; box(.04, 4, 2 * b, m, s * a, 2, 0, q).castShadow = false; for (let i = 0; i <= Math.round(a / 1.6); i++) box(.12, 4.1, .12, pm, lerp(-a, a, i / Math.round(a / 1.6)), 2.05, s * b, q); for (let i = 1; i < Math.round(b / 1.6); i++) box(.12, 4.1, .12, pm, s * a, 2.05, lerp(-b, b, i / Math.round(b / 1.6)), q); } }
+  return out;
+}
+window.Pool = { build, extras, WATER, LIGHT };
+})();

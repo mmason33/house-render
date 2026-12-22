@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Backyard pool designer</title>
+<meta name="description" content="A to-scale 3D model of a house and yard for planning a pool. Change the size, position and finishes, check clearances, see any time of day and get a running estimate.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <section id="stage" aria-label="3D view of the backyard">
+    <canvas id="view"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <p id="wait">Building your yard…</p>
+    <div id="cams" class="row"></div>
+    <div id="acts"><button id="move" aria-pressed="false">Move pool</button><button id="dims" aria-pressed="true">Measurements</button></div>
+  </section>
+  <aside>
+    <header>
+      <div><h1>Backyard pool designer</h1><p id="sum"></p></div>
+      <output id="total"></output>
+    </header>
+    <ul id="warn"></ul>
+    <form id="form"></form>
+    <section id="cost"><h2>Estimate</h2><div id="lines"></div>
+      <p class="fine">Pool and add-on prices are Rigorous Pool &amp; Spa's published list prices from December 2026; sizes between packages are interpolated. Deck uses $12–$25 per sq ft. Not included: travel to your area, rock, soils report, spa heater, wall waterfalls, dirt hauling, electrical, pergola, fire pit and furniture.</p></section>
+    <section><h2>Saved designs</h2>
+      <div class="save"><input id="name" maxlength="40" placeholder="Name this design" aria-label="Design name"><button id="save">Save</button></div>
+      <ul id="saved"></ul>
+      <div class="row two"><button id="link">Copy link to this design</button><button id="shot">Download picture</button></div>
+      <div class="row two"><button id="undo">Undo</button><button id="reset">Start over</button></div>
+      <p id="msg" role="status"></p></section>
+    <section><h2>How accurate is this?</h2>
+      <p class="fine">Scaled to the 36 × 30 ft patio. The patio, back of the house, windows, block wall and bank were measured from the walkthrough video. The tree line, lot shape and house depth were traced from satellite view and may be off by several feet, most of all along the downhill edge. Roof height, side windows and individual trees are approximate. Use it to choose a design, not to dig: have the builder measure on site.</p></section>
+  </aside>
+</main>
+<script src="vendor/three-0.150.1.min.js"></script>
+<script src="js/site-data.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/pool.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
