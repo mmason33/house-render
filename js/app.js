@@ -2,9 +2,10 @@
 (() => {
 const S = window.SITE, T = THREE, Y = window.Yard, $ = (i) => document.getElementById(i);
 const START = { len: 32, wid: 16, depth: 6, x: -23.5, z: 20, rot: 90, deck: 4, spa: true, shelf: true, wall: 1.5, falls: 3,
-  finish: 'blue', deckFinish: 'match', light: 'blue', firepit: true, path: true, hardscape: true, fill: 'gravel', fillOut: 0, plants: true, loungers: true, fence: false, lawn: false, roofline: true, month: 6, hour: 17.5 };
+  finish: 'blue', deckFinish: 'match', light: 'blue', firepit: true, path: true, around: 'granite', hardscape: true, fill: 'gravel', fillOut: 0, plants: true, loungers: true, fence: false, lawn: false, roofline: true, month: 6, hour: 17.5 };
 const RANGE = { len: [15, 45], wid: [8, 22], depth: [3.5, 8], x: [-60, 45], z: [5, 120], rot: [-90, 90], deck: [0, 10], wall: [0, 3], falls: [0, 4], fillOut: [0, 40], month: [0, 11], hour: [5, 22] };
 const clean = (o) => { const r = { ...START }; if (o && typeof o === 'object') for (const k in START) if (k in o && typeof o[k] === typeof START[k]) r[k] = k in RANGE ? (Number.isFinite(o[k]) ? Y.clamp(o[k], ...RANGE[k]) : START[k]) : o[k];
+  if (!Garden.AROUND.includes(r.around)) r.around = START.around;
   if (!(r.fill in Garden.FILL)) r.fill = START.fill;
   if (!Pool.WATER[r.finish]) r.finish = START.finish; if (!Pool.LIGHT[r.light]) r.light = START.light; if (!['match', 'travertine', 'grey', 'sand'].includes(r.deckFinish)) r.deckFinish = 'match'; r.falls = Math.round(r.falls); return r; };
 const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
@@ -87,7 +88,7 @@ const clock = (h) => { const m = Math.round(h * 60), H = Math.floor(m / 60); ret
 const R = (k, t, step, f) => ({ k, t, step, f }), O = (k, t, o) => ({ k, t, o }), B = (k, t, n) => ({ k, t, b: 1, n });
 const UI = [['Pool', [R('len', 'Length', 1, v => v + ' ft'), R('wid', 'Width', 1, v => v + ' ft'), R('depth', 'Deepest point', .5, v => v + ' ft'), R('rot', 'Rotate', 5, v => v + '°'), B('spa', 'Raised spa'), B('shelf', 'Tanning shelf'), R('wall', 'Raised stone wall', .5, v => v ? v + ' ft high' : 'None'), R('falls', 'Waterfalls in the wall', 1, v => v || 'None')]],
   ['Finishes', [O('finish', 'Pool interior', [['white', 'White plaster', '#bfeaf0'], ['blue', 'Blue pebble', '#2f8fbd'], ['dark', 'Midnight pebble', '#173f63'], ['green', 'Lagoon pebble', '#36958b']]), R('deck', 'Deck width', 1, v => v ? v + ' ft' : 'None'), O('deckFinish', 'Deck surface', [['match', 'Match patio', '#b3aca2'], ['travertine', 'Travertine', '#d6c6a8'], ['sand', 'Sand', '#c8b08a'], ['grey', 'Grey broom', '#9d9d9b']]), O('light', 'Pool lights', Object.entries(Pool.LIGHT).map(([k, c]) => [k, k[0].toUpperCase() + k.slice(1), c]))]],
-  ['Yard', [B('path', 'Slate walking path'), O('fill', 'Cover the bare dirt', [['dirt', 'Leave dirt', '#c9a368'], ['gravel', 'Decomposed granite', '#c3b8a5'], ['pavers', 'Pavers', '#b3aca2'], ['turf', 'Artificial turf', '#547f40'], ['grass', 'Buffalograss', '#94a262']]),
+  ['Yard', [B('path', 'Slate walking path'), O('around', 'Around the path stones', [['dirt', 'Dirt', '#b3895a'], ['clover', 'Grass and clover', '#64853f'], ['granite', 'Decomposed granite', '#c3b8a5'], ['pebbles', 'Pebbles', '#8f887c']]), O('fill', 'Cover the bare dirt', [['dirt', 'Leave dirt', '#c9a368'], ['gravel', 'Decomposed granite', '#c3b8a5'], ['pavers', 'Pavers', '#b3aca2'], ['turf', 'Artificial turf', '#547f40'], ['grass', 'Buffalograss', '#94a262']]),
     R('fillOut', 'How far past the pool line', 1, v => v ? v + ' ft' : 'Stop at pool line'), B('hardscape', 'Paver walkways, side gravel, boulders'), B('plants', 'Low-water plants'), B('firepit', 'Stone fire pit and bench', 'wood burning'), B('loungers', 'Loungers', 'needs 3 ft of deck'), B('fence', 'Safety fence', '$7,000'), B('lawn', 'Green lawn')]],
   ['Front of the house', [B('roofline', 'Roofline lights', 'on after dark')]],
   ['Sun and time', [R('hour', 'Time of day', .25, clock), R('month', 'Month', 1, v => MON[v])]]];

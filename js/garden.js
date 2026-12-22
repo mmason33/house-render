@@ -1,6 +1,6 @@
 // Fire pit, hardscape and low-water planting, laid out around wherever the pool is.
 (() => {
-const T = THREE, S = window.SITE, { tex, std, box, cut, lerp, lineDist, inside } = window.Yard;
+const T = THREE, S = window.SITE, { tex, std, box, cut, lerp, lineDist, inside, canvasTex } = window.Yard;
 const PIT_CLEAR = 25;   // ft from a recreational fire to a structure or anything that burns (California Fire Code 307.4.2)
 const HOUSE_CLEAR = 5;  // ft kept free of plants beside the house (state "Zone 0")
 const random = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -59,7 +59,9 @@ function surface(d, g, Z) {
   if (!Z.fill) return { area: 0, pit: Infinity };
   const p = Z.fill, dg = { color: '#c3b8a5', map: tex.noise }, rand = random(91);
   flat(p, d.fill === 'pavers' ? ground({ map: tex.stamped, roughness: .9 }) : d.fill === 'turf' ? ground({ color: '#547f40', map: tex.noise }, 5) : d.fill === 'grass' ? ground({ color: '#94a262', map: tex.noise }, 4) : ground(dg, 7), -.045, g);
-  edging(p[0], p[1], g); edging(p[4], p[5], g);
+  edging(p[0], p[1], g);
+  const line = p[4][1], cross = Z.curve ? Z.curve.getPoints(160).filter(q => Math.abs(q.z - line) < .6).map(q => q.x) : []; // leave the edging open where the path goes through
+  if (cross.length) { const lo = Math.min(...cross) - 5, hi = Math.max(...cross) + 5; edging([lo, line], p[5], g); if (hi < p[4][0] - .5) edging(p[4], [hi, line], g); } else edging(p[4], p[5], g);
   if (d.fill !== 'gravel') { const e = Math.min(p[5][1], 84); flat([[p[0][0], -5], [-38.5, -5], [-38.5, e], [p[0][0], e]], ground(dg, 7), -.035, g); edging([-38.5, -5], [-38.5, e], g); } // planting bed along the block wall
   let area = 0, pit = Infinity; const tufts = [];
   for (let x = S.wall.face + .5; x < 54; x++) for (let z = -4.5; z < p[4][1]; z++) if (Z.inFill(x, z) && Z.poolDist(x, z) > 0 && (d.fill === 'gravel' || x > -38.5)) { area++; if (d.firepit && Z.pit) pit = Math.min(pit, Math.hypot(x - Z.pit[0], z - Z.pit[1])); if (d.fill === 'grass' && x > -38 && !Z.blocked(x, z, .5)) for (let i = 0; i < 2; i++) tufts.push([x + rand() - .5, z + rand() - .5, rand()]); }
@@ -68,9 +70,31 @@ function surface(d, g, Z) {
 }
 
 const west = (d) => d.x < 2 && d.z < 46; // pool sits in the gap between the block wall and the patio
+// What the slate path is set in: along the fence side of the patio, then as a loose ribbon out to the fire pit
+const SIDE = [[35.8, -15.5], [53.5, -15.5], [53.5, 7.9], [41, 29.2], [36, 29.8]];
+const AROUND = ['dirt', 'clover', 'granite', 'pebbles'];
+let pebbleTex;
+const pebbles = () => pebbleTex = pebbleTex || (() => { const q = random(17); return canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#7d7569'; c.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const x = q() * w, y = q() * h, r = 5 + q() * 8, a = q() * 3, e = .6 + q() * .3; for (const [dx, dy] of [[0, 0], [x < 20 ? w : x > w - 20 ? -w : 0, 0], [0, y < 20 ? h : y > h - 20 ? -h : 0]]) { c.fillStyle = '#5d564c'; c.beginPath(); c.ellipse(x + dx + 1.5, y + dy + 1.5, r, r * e, a, 0, 7); c.fill(); c.fillStyle = ['#c9c1b3', '#a89f91', '#b9ab95', '#8f8c88', '#ddd6c9', '#9a8a78'][i % 6]; c.beginPath(); c.ellipse(x + dx, y + dy, r, r * e, a, 0, 7); c.fill(); } } }, 1, 1); })();
+const setting = (k) => k === 'pebbles' ? ground({ map: pebbles() }, 5) : k === 'clover' ? ground({ color: '#64853f', map: tex.noise }, 4) : k === 'dirt' ? ground({ color: '#b3895a', map: tex.noise }, 8) : ground({ color: '#c3b8a5', map: tex.noise }, 7);
+function pathGround(d, g, Z, curve, stones) {
+  const rand = random(44), n = Math.round(curve.getLength() / 1.5), main = setting(d.around), hot = d.around === 'clover' ? setting('granite') : main, side = [];
+  const nearFire = (x, z) => d.firepit && Z.pit && Math.hypot(x - Z.pit[0], z - Z.pit[1]) < PIT_CLEAR; // no clover near the fire: granite there
+  flat(SIDE, main, -.05, g);
+  for (let i = 0; i <= n; i++) { const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n); side.push([-1, 1].map(k => { let w = 2.9 + Math.sin(i * .9 + k) * .35 + rand() * .3; while (w > 0 && Z.blocked(p.x - t.z * w * k, p.z + t.x * w * k)) w -= .2; return [p.x - t.z * w * k, p.z + t.x * w * k, Math.max(0, w)]; })); }
+  const pos = { main: [], hot: [] };
+  for (let i = 0; i < n; i++) { const [a, b] = side[i], [c, e] = side[i + 1]; if (a[2] + b[2] < .5 || c[2] + e[2] < .5) continue; const q = [a, e, c, a, b, e], to = nearFire((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) ? pos.hot : pos.main; for (const v of q) to.push(v[0], -.02, v[1]); }
+  for (const [k, m] of [['main', main], ['hot', hot]]) if (pos[k].length) { const v = pos[k], b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(v, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(v.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); b.setAttribute('uv', new T.Float32BufferAttribute(v.filter((_, i) => i % 3 !== 1).map(q => q / m.userData.feet), 2)); m.side = T.DoubleSide; const o = new T.Mesh(b, m); o.receiveShadow = true; g.add(o); }
+  if (d.around !== 'clover') return;
+  const leaf = [], add = (x, z) => { if (!nearFire(x, z) && !Z.blocked(x, z, .1) && !stones.some(s => Math.hypot(s[0] - x, s[1] - z) < s[2])) leaf.push([x, z, rand()]); };
+  for (let i = 0; i < 2600; i++) { const x = lerp(35.8, 53.5, rand()), z = lerp(-15.5, 29.5, rand()); if (inside(x, z, SIDE)) add(x, z); }
+  for (let i = 0; i < 900; i++) { const u = rand(), p = curve.getPointAt(u), t = curve.getTangentAt(u), w = (rand() * 2 - 1) * 2.9; if (p.z > 28) add(p.x - t.z * w, p.z + t.x * w); }
+  const im = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), std({ color: '#ffffff' }), Math.max(1, leaf.length)), o = new T.Object3D(), c = new T.Color(); im.count = leaf.length;
+  leaf.forEach(([x, z, q], i) => { const bloom = q > .9; o.position.set(x, bloom ? .14 : 0, z); o.rotation.y = q * 40; o.scale.set(...(bloom ? [.06, .06, .06] : [.2 + q * .16, .06 + q * .05, .2 + q * .16])); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.set(bloom ? '#f2efe4' : ['#5f8a3c', '#6f9a48', '#547c35', '#7aa352'][i % 4])); }); im.frustumCulled = false; im.receiveShadow = true; g.add(im);
+}
+
 function hardscape(d, g, Z) {
   const rand = random(12), gravel = ground({ color: '#c3b8a5', map: tex.noise }, 7);
-  flat([[35.8, -15.5], [53.5, -15.5], [53.5, 7.9], [41, 29.2], [36, 29.8]], gravel, -.05, g);
+  if (!d.path) flat(SIDE, gravel, -.05, g);
   if (west(d)) {
     if (!Z.fill) { flat([[-46.9, -5], [0, -5], [0, 44], [-46.9, 44]], gravel, -.05, g); edging([-46.9, -5], [0, -5], g); edging([0, 44], [-46.9, 44], g); }
     const slab = ['#aaa59c', '#b6b1a7', '#a09b93'].map(color => std({ color, roughness: .85 })), pad = (x, z, w, l, a = 0) => { const m = box(w, .22, l, slab[rand() * 3 | 0], x, -.04, z, g); m.rotation.y = a; };
@@ -106,5 +130,5 @@ function planting(d, g, Z) {
   put(new T.IcosahedronGeometry(1, 1), blobs, (o, [x, y, z, r, h], i) => { o.position.set(x, y, z); o.scale.set(r, h, r); o.rotation.y = i; });
   put(new T.ConeGeometry(1, 1, 5), blades, (o, [x, y, z, r, h, a, tilt]) => { o.position.set(x, y, z); o.scale.set(r, h, r); o.rotation.order = 'YXZ'; o.rotation.y = Math.PI / 2 - a; o.rotation.x = tilt; });
 }
-window.Garden = { zones, surface, FILL, firepit, hardscape, planting, PIT_CLEAR };
+window.Garden = { zones, surface, FILL, pathGround, AROUND, firepit, hardscape, planting, PIT_CLEAR };
 })();

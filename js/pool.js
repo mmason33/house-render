@@ -87,23 +87,30 @@ function gazebo(g) {
 // Winding slate path: planters beside the house -> between the patio and the fence -> round the
 // patio corner -> sitting circle in the yard. With no room for the circle (end = null) it stops
 // at the corner. Stones never land on the pool, deck or patio, or against the fence.
-function slatePath(d, g, out, Z) {
-  let seed = 77; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, P = window.SITE.patio, half = 1.9, { blocked, plantable, circle: end } = Z;
+function pathCurve(d, { circle: end }) {
   const way = [[44, -13], [45.8, -6], [42, 1], [45, 8], [41, 15], [41.8, 21], [38.7, 28], [35, 34.5], [28, 36.5], [22, 42], [14.5, 44.5], [10, 50]];
   if (end) { const [lx, lz] = way[way.length - 1], [ex, ez] = end, k = (d.firepit ? 9.2 : 4.6) / Math.hypot(ex - lx, ez - lz); way.push([ex + (lx - ex) * k, ez + (lz - ez) * k]); } else way.splice(-4);
-  const curve = new T.CatmullRomCurve3(way.map(([x, z]) => new T.Vector3(x, 0, z)), false, 'centripetal'), n = Math.round(curve.getLength() / 1.6);
-  const pos = [], col = [], tones = ['#5c6870', '#6b7780', '#4d5960', '#6a6675', '#5f7068', '#7d6f63'].map(h => new T.Color(h));
+  return new T.CatmullRomCurve3(way.map(([x, z]) => new T.Vector3(x, 0, z)), false, 'centripetal');
+}
+function slatePath(d, g, out, Z) {
+  let seed = 77; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, P = window.SITE.patio, half = 1.9, { blocked, plantable, circle: end } = Z;
+  const curve = Z.curve, n = Math.round(curve.getLength() / 1.6);
+  const pos = [], col = [], laid = [], tones = ['#5c6870', '#6b7780', '#4d5960', '#6a6675', '#5f7068', '#7d6f63'].map(h => new T.Color(h));
   const stone = (q) => { // rounded slab from a rough outline, 1.5 in proud of the soil
     const m = q.reduce((r, p) => [r[0] + p[0] / q.length, r[1] + p[1] / q.length], [0, 0]); if (blocked(...m, .5)) return;
     const o = q.map(p => [lerp(m[0], p[0], .9), lerp(m[1], p[1], .9)]), r = o.flatMap((p, i) => { const b = o[(i + o.length - 1) % o.length], e = o[(i + 1) % o.length]; return [b, e].map(w => { const t = .16 + rand() * .12; return [lerp(p[0], w[0], t), lerp(p[1], w[1], t)]; }); });
+    laid.push([...m, Math.max(...q.map(p => Math.hypot(p[0] - m[0], p[1] - m[1]))) * .95]);
     const tone = tones[rand() * tones.length | 0].clone().multiplyScalar(.85 + rand() * .35), y = .03 + rand() * .03;
     r.forEach((p, i) => { const e = r[(i + 1) % r.length]; pos.push(m[0], y, m[1], p[0], y, p[1], e[0], y, e[1], p[0], y, p[1], p[0], -.2, p[1], e[0], -.2, e[1], p[0], y, p[1], e[0], -.2, e[1], e[0], y, e[1]); for (let k = 0; k < 9; k++) col.push(tone.r, tone.g, tone.b); });
   };
-  const rows = [...Array(n + 1)].map((_, i) => { const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n); return [-1, -.34, .34, 1].map(k => { const w = k * half + (rand() - .5) * .55, f = (rand() - .5) * .7; return [p.x - t.z * w + t.x * f, p.z + t.x * w + t.z * f]; }); });
-  for (let i = 0; i < n; i++) { const A = rows[i], B = rows[i + 1], joined = rand() * 4 | 0; for (let j = 0; j < 3; j++) { const k = joined === j && j < 2 ? j + 2 : j + 1; stone([A[j], A[k], B[k], B[j]]); if (k === j + 2) j++; } }
+  // single irregular steppers a stride apart, wandering from side to side
+  const steps = Math.round(curve.getLength() / 2.7);
+  for (let i = 0; i < steps; i++) { const u = (i + .5) / steps, p = curve.getPointAt(u), t = curve.getTangentAt(u), w = (i % 2 ? .42 : -.42) + (rand() - .5) * .3, cx = p.x - t.z * w, cz = p.z + t.x * w, turn = Math.atan2(t.z, t.x), k = 5 + (rand() * 2 | 0);
+    stone([...Array(k)].map((_, j) => { const b = j / k * 6.283 + (rand() - .5) * .5, u = Math.cos(b) * (.88 + rand() * .3), v = Math.sin(b) * (1.15 + rand() * .35); return [cx + u * Math.cos(turn) - v * Math.sin(turn), cz + u * Math.sin(turn) + v * Math.cos(turn)]; })); }
   if (end) for (const [r0, r1, m] of d.firepit ? [[2.7, 4.6, 13], [4.6, 6.4, 19]] : [[0, 1.5, 5], [1.5, 3, 9], [3, 4.5, 13]]) { const [ex, ez] = end; if (!r0) { stone([...Array(m)].map((_, i) => [ex + Math.cos(i / m * 6.283) * r1, ez + Math.sin(i / m * 6.283) * r1])); continue; } for (let i = 0; i < m; i++) { const q = (r, k) => [ex + Math.cos(k / m * 6.283 + r0) * r, ez + Math.sin(k / m * 6.283 + r0) * r]; stone([q(r0, i), q(r1, i), q(r1, i + 1), q(r0, i + 1)]); } }
   // stepping stones across from the patio
   for (let x = P.x + 1.1; x < 40; x += 1.9) stone([[x - .8, 10.9], [x + .8, 11.1], [x + .7, 13.1], [x - .9, 13]]);
+  Garden.pathGround(d, g, Z, curve, laid);
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
   const slate = new T.Mesh(geo, std({ vertexColors: true, roughness: .75, side: T.DoubleSide })); slate.receiveShadow = true; g.add(slate);
   // thyme, lavender and little lanterns along the edges
@@ -126,7 +133,7 @@ function extras(d) {
   for (const x of [-2, 2]) for (const s of [-1, 1]) { box(1.7, .3, 1.7, dark, x, 1.4, s * 2.7, table); box(1.7, 1.8, .2, dark, x, 2.3, s * 3.5, table); for (const q of [-.7, .7]) box(.12, 1.3, 1.4, dark, x + q, .7, s * 2.7, table); }
   box(.15, 8, .15, cream, 0, 4, 0, table); const um = new T.Mesh(new T.ConeGeometry(4.8, 1.5, 8), cream); um.position.y = 8.2; um.castShadow = true; table.add(um);
   const chair = (c) => { const b = std({ color: '#2f8f9b' }); box(2, .2, 2, b, 0, 1.2, 0, c); const k = box(2, 2.6, .18, b, 0, 2.2, -1, c); k.rotation.x = -.35; for (const q of [-1.05, 1.05]) { box(.35, .15, 2.2, b, q, 2, 0, c); box(.2, 2, .2, b, q, 1, .9, c); } };
-  const Z = Garden.zones(d); out.pit = Z.pit;
+  const Z = Garden.zones(d); out.pit = Z.pit; Z.curve = d.path ? pathCurve(d, Z) : null;
   if (d.path) { slatePath(d, g, out, Z); if (Z.circle && !d.firepit) for (const s of [-1, 1]) { const c = new T.Group(); c.position.set(Z.circle[0] + s * 2, .05, Z.circle[1] + 1.4); c.rotation.y = Math.PI - s * .35; g.add(c); chair(c); } }
   if (d.firepit && Z.pit) Garden.firepit(g, out, Z.pit);
   out.fill = Garden.surface(d, g, Z);
