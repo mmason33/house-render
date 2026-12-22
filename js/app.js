@@ -142,6 +142,12 @@ cv.onpointermove = (e) => { const p = ptr.get(e.pointerId); if (!p) return; cons
 cv.onpointerup = cv.onpointercancel = (e) => { ptr.delete(e.pointerId); grab = null; };
 cv.oncontextmenu = (e) => e.preventDefault(); cv.addEventListener('wheel', (e) => { e.preventDefault(); goal = null; o.r *= Math.exp(e.deltaY * .001); dirty = true; }, { passive: false });
 
+// ---------- hide the options so the 3D view fills the screen
+const side = matchMedia('(orientation:landscape) and (min-width:560px) and (max-height:500px)'); // phone held sideways, same query as style.css
+let full = false; const setFull = (v) => { full = v; document.querySelector('main').classList.toggle('full', v); $('opts').setAttribute('aria-expanded', !v); $('opts').textContent = v ? 'Show options' : 'Hide options'; };
+$('opts').onclick = () => setFull(!full);
+side.addEventListener('change', () => setFull(side.matches)); setFull(side.matches); // sideways starts full screen, upright brings the options back
+
 // ---------- measurement labels and lines
 const lm = new T.LineBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true }), lines = new T.LineSegments(new T.BufferGeometry(), lm); lines.renderOrder = 9; lines.frustumCulled = false; scene.add(lines);
 const lab = [...Array(6)].map((_, i) => { const s = mk('span'); if (i < 2) s.className = 'p'; $('labels').append(s); return s; });

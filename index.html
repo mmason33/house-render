@@ -5,7 +5,10 @@
 <title>Backyard pool designer</title>
 <meta name="description" content="A to-scale 3D model of a house and yard for planning a pool. Change the size, position and finishes, check clearances, see any time of day and get a running estimate.">
 <meta name="robots" content="noindex">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pool designer">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -16,9 +19,9 @@
     <div id="labels" aria-hidden="true"></div>
     <p id="wait">Building your yard…</p>
     <div id="cams" class="row"></div>
-    <div id="acts"><button id="move" aria-pressed="false">Move pool</button><button id="dims" aria-pressed="true">Measurements</button></div>
+    <div id="acts"><button id="move" aria-pressed="false">Move pool</button><button id="dims" aria-pressed="true">Measurements</button><button id="opts" aria-expanded="true" aria-controls="panel">Hide options</button></div>
   </section>
-  <aside>
+  <aside id="panel">
     <header>
       <div><h1>Backyard pool designer</h1><p id="sum"></p></div>
       <output id="total"></output>

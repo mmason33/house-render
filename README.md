@@ -4,6 +4,8 @@ A to-scale 3D model of the house and yard for planning a pool. It is a plain sta
 
 Run it locally: `python3 -m http.server` in this folder, then open http://localhost:8000.
 
+Hide options makes the 3D view fill the window. A phone held sideways starts that way. iPhone Safari does not let a page hide the browser's own bars, so for true full screen there, use Share, then Add to Home Screen, and open it from that icon.
+
 ## Files
 
 - `js/site-data.js`: every measurement of the existing house and yard, in feet, with its source. Correct these after a tape measure or survey and the whole model follows.
