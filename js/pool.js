@@ -66,16 +66,31 @@ function build(d) {
   return out;
 }
 
+const seam = canvasTex(128, 32, (g, w, h) => { g.fillStyle = '#4a3f3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#6a5c55'; g.fillRect(0, 0, 9, h); g.fillStyle = '#2c2522'; g.fillRect(9, 0, 7, h); }, 1, 1);
+// The gazebo that is already on the patio
+function gazebo(d, g, out) {
+  const G = window.SITE.gazebo, q = new T.Group(), cz = window.SITE.patio.z - d.gaz - G.d / 2; q.position.set(G.x, .05, cz); g.add(q);
+  const frame = std({ color: '#4b3f38', roughness: .55, metalness: .3 }), roof = std({ map: seam, roughness: .42, metalness: .45, side: T.DoubleSide }), cloth = std({ color: '#a07a4c', side: T.DoubleSide });
+  const hw = G.w / 2, hd = G.d / 2, px = hw - .5, pz = hd - .5;
+  const tier = (a, b, y0, c, e, y1) => { // sloped roof band from an a x b rectangle up to c x e
+    const P = [], U = [], face = (p, r, s, t, ax) => { for (const v of [p, r, s, p, s, t]) { P.push(...v); U.push(v[ax] / 1.05, v[1]); } };
+    face([-a, y0, b], [a, y0, b], [c, y1, e], [-c, y1, e], 0); face([a, y0, -b], [-a, y0, -b], [-c, y1, -e], [c, y1, -e], 0); face([a, y0, b], [a, y0, -b], [c, y1, -e], [c, y1, e], 2); face([-a, y0, -b], [-a, y0, b], [-c, y1, e], [-c, y1, -e], 2);
+    const m = new T.BufferGeometry(); m.setAttribute('position', new T.Float32BufferAttribute(P, 3)); m.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); m.computeVertexNormals(); const o = new T.Mesh(m, roof); o.castShadow = o.receiveShadow = true; q.add(o); };
+  tier(hw, hd, G.eave, 4.9, 1.7, G.mid); tier(5.5, 2.2, G.mid + .15, 3.7, .05, G.top);
+  for (const s of [-1, 1]) { box(G.w, .5, .3, frame, 0, G.eave - .2, s * (hd - .15), q); box(.3, .5, G.d, frame, s * (hw - .15), G.eave - .2, 0, q); box(11, .3, .2, frame, 0, G.mid + .05, s * 2.2, q); box(.2, .3, 4.4, frame, s * 5.5, G.mid + .05, 0, q); }
+  for (const x of [-px, 0, px]) for (const s of [-1, 1]) {
+    const z = s * pz; box(.42, G.eave - .3, .42, frame, x, (G.eave - .3) / 2, z, q); box(1, .06, 1, frame, x, .04, z, q);
+    for (const k of x ? [-Math.sign(x)] : [-1, 1]) { const u = new T.Mesh(new T.CylinderGeometry(.85, .34, 3.7, 9, 1, true), cloth), v = new T.Mesh(new T.CylinderGeometry(.34, .58, 2.7, 9, 1, true), cloth); u.position.set(x + k * .42, 5.05, z); v.position.set(x + k * .32, 1.85, z); for (const m of [u, v]) { m.scale.z = .5; m.castShadow = true; q.add(m); } }
+  }
+  if (d.gazLights) { const bulb = new T.MeshBasicMaterial({ color: '#ffdca0' }), sg = new T.SphereGeometry(.12, 6, 5); for (let i = 0; i < 15; i++) for (const s of [-1, 1]) { const b = new T.Mesh(sg, bulb); b.position.set(lerp(-px, px, i / 14), 6.7 - Math.sin(i / 14 * Math.PI * 4) ** 2 * .35, s * (pz - .3)); q.add(b); }
+    const l = new T.PointLight('#ffc680', 0, 34, 2); l.position.set(0, 6, 0); l.userData.k = 1.5; q.add(l); out.lights.push(l); }
+}
+
 function extras(d) {
   const g = new T.Group(), wood = std({ color: '#6a4b35' }), dark = std({ color: '#2e2c2a', roughness: .6 }), cream = std({ color: '#efe9db' }), out = { root: g, lights: [] };
   const P = window.SITE.patio;
-  if (d.pergola) { // over the block-wall end of the patio, in front of the sliding door
-    const x0 = 13, x1 = 29, z0 = 1.5, z1 = 13.5; for (const x of [x0, x1]) for (const z of [z0, z1]) box(.55, 9, .55, wood, x, 4.5, z, g);
-    for (const z of [z0, z1]) box(x1 - x0 + 3, .8, .35, wood, (x0 + x1) / 2, 9, z, g); for (let i = 0; i <= 11; i++) box(.2, .6, z1 - z0 + 3, wood, lerp(x0 - .8, x1 + .8, i / 11), 9.6, (z0 + z1) / 2, g);
-    const bulb = new T.MeshBasicMaterial({ color: '#ffdca0' }); for (let i = 0; i < 14; i++) for (const z of [z0, z1]) { const b = new T.Mesh(new T.SphereGeometry(.12, 6, 5), bulb); b.position.set(lerp(x0, x1, i / 13), 8.4 - Math.sin(i / 13 * Math.PI * 3) ** 2 * .4, z); g.add(b); }
-    const l = new T.PointLight('#ffc680', 0, 32, 2); l.position.set(21, 7.6, 7.5); l.userData.k = 1.4; g.add(l); out.lights.push(l);
-  }
-  const table = new T.Group(); table.position.set(8, .05, 21); g.add(table); box(7, .25, 3.4, std({ color: '#a5835c' }), 0, 2.4, 0, table); for (const x of [-2.8, 2.8]) box(.3, 2.3, 2.6, dark, x, 1.2, 0, table);
+  gazebo(d, g, out);
+  const table = new T.Group(); table.position.set(6, .05, 8); g.add(table); box(7, .25, 3.4, std({ color: '#a5835c' }), 0, 2.4, 0, table); for (const x of [-2.8, 2.8]) box(.3, 2.3, 2.6, dark, x, 1.2, 0, table);
   for (const x of [-2, 2]) for (const s of [-1, 1]) { box(1.7, .3, 1.7, dark, x, 1.4, s * 2.7, table); box(1.7, 1.8, .2, dark, x, 2.3, s * 3.5, table); for (const q of [-.7, .7]) box(.12, 1.3, 1.4, dark, x + q, .7, s * 2.7, table); }
   box(.15, 8, .15, cream, 0, 4, 0, table); const um = new T.Mesh(new T.ConeGeometry(4.8, 1.5, 8), cream); um.position.y = 8.2; um.castShadow = true; table.add(um);
   if (d.firepit) { const f = new T.Group(); const a = d.rot * Math.PI / 180, free = ([x, z]) => { const u = x - d.x, v = z - d.z; return Math.abs(u * Math.cos(a) + v * Math.sin(a)) > d.len / 2 + d.deck + 9 || Math.abs(-u * Math.sin(a) + v * Math.cos(a)) > d.wid / 2 + d.deck + 9; };

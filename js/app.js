@@ -2,8 +2,8 @@
 (() => {
 const S = window.SITE, T = THREE, Y = window.Yard, $ = (i) => document.getElementById(i);
 const START = { len: 30, wid: 15, depth: 6, x: -3, z: 43, rot: 0, deck: 4, spa: true, shelf: true, wall: 1.5, falls: 3,
-  finish: 'blue', deckFinish: 'match', light: 'blue', pergola: false, firepit: false, loungers: true, fence: false, lawn: false, month: 6, hour: 17.5 };
-const RANGE = { len: [15, 45], wid: [8, 22], depth: [3.5, 8], x: [-60, 45], z: [5, 120], rot: [-90, 90], deck: [0, 10], wall: [0, 3], falls: [0, 4], month: [0, 11], hour: [5, 22] };
+  finish: 'blue', deckFinish: 'match', light: 'blue', gaz: S.gazebo.fromEdge, gazLights: false, firepit: false, loungers: true, fence: false, lawn: false, month: 6, hour: 17.5 };
+const RANGE = { len: [15, 45], wid: [8, 22], depth: [3.5, 8], x: [-60, 45], z: [5, 120], rot: [-90, 90], deck: [0, 10], wall: [0, 3], falls: [0, 4], gaz: [0, 16], month: [0, 11], hour: [5, 22] };
 const clean = (o) => { const r = { ...START }; if (o && typeof o === 'object') for (const k in START) if (k in o && typeof o[k] === typeof START[k]) r[k] = k in RANGE ? (Number.isFinite(o[k]) ? Y.clamp(o[k], ...RANGE[k]) : START[k]) : o[k];
   if (!Pool.WATER[r.finish]) r.finish = START.finish; if (!Pool.LIGHT[r.light]) r.light = START.light; if (!['match', 'travertine', 'grey', 'sand'].includes(r.deckFinish)) r.deckFinish = 'match'; r.falls = Math.round(r.falls); return r; };
 const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
@@ -59,6 +59,8 @@ function facts() {
   if (F.house < 5) w.push(F.house <= 0 ? 'The pool overlaps the house.' : `Only ${ft(F.house)} from the house. Digging that close can affect the foundation.`);
   if (F.wall < 10) w.push(F.onHill ? 'The pool runs into the block wall or bank.' : `Only ${ft(F.wall)} from the block wall. It holds back the hill, so an engineer needs to approve digging here.`);
   if (F.edge < 0) w.push('Part of the pool is past the level pad, on the downhill slope.'); else if (F.edge < 15) w.push(`About ${ft(F.edge)} from the downhill edge. The soil there may be fill, so get a soils report before settling on this spot.`);
+  const gz = S.patio.z - d.gaz; F.gaz = rectDist(corners(), S.gazebo.x - 10, S.gazebo.x + 10, gz - 12, gz);
+  if (F.gaz < 5 && F.house > 0) w.push(F.gaz <= 0 ? 'The pool runs under the gazebo, so the gazebo would have to move.' : `Only ${ft(F.gaz)} from the gazebo. Digging that close can undermine its posts.`);
   if (F.patio <= 0 && F.house > 0) w.push('The pool cuts into the existing patio, so some concrete has to come out.');
   $('warn').replaceChildren(...(w.length ? w : ['At least 5 ft from the house, 10 ft from the block wall and about 15 ft from the downhill edge.']).map(t => { const li = document.createElement('li'); li.textContent = t; if (!w.length) li.className = 'ok'; return li; }));
   money();
@@ -81,7 +83,7 @@ const clock = (h) => { const m = Math.round(h * 60), H = Math.floor(m / 60); ret
 const R = (k, t, step, f) => ({ k, t, step, f }), O = (k, t, o) => ({ k, t, o }), B = (k, t, n) => ({ k, t, b: 1, n });
 const UI = [['Pool', [R('len', 'Length', 1, v => v + ' ft'), R('wid', 'Width', 1, v => v + ' ft'), R('depth', 'Deepest point', .5, v => v + ' ft'), R('rot', 'Rotate', 5, v => v + '°'), B('spa', 'Raised spa'), B('shelf', 'Tanning shelf'), R('wall', 'Raised stone wall', .5, v => v ? v + ' ft high' : 'None'), R('falls', 'Waterfalls in the wall', 1, v => v || 'None')]],
   ['Finishes', [O('finish', 'Pool interior', [['white', 'White plaster', '#bfeaf0'], ['blue', 'Blue pebble', '#2f8fbd'], ['dark', 'Midnight pebble', '#173f63'], ['green', 'Lagoon pebble', '#36958b']]), R('deck', 'Deck width', 1, v => v ? v + ' ft' : 'None'), O('deckFinish', 'Deck surface', [['match', 'Match patio', '#b3aca2'], ['travertine', 'Travertine', '#d6c6a8'], ['sand', 'Sand', '#c8b08a'], ['grey', 'Grey broom', '#9d9d9b']]), O('light', 'Pool lights', Object.entries(Pool.LIGHT).map(([k, c]) => [k, k[0].toUpperCase() + k.slice(1), c]))]],
-  ['Yard', [B('pergola', 'Pergola with string lights', 'on the patio'), B('firepit', 'Fire pit and chairs'), B('loungers', 'Loungers', 'needs 3 ft of deck'), B('fence', 'Safety fence', '$7,000'), B('lawn', 'Green lawn')]],
+  ['Yard', [R('gaz', 'Gazebo to yard edge of patio', .5, v => v === 9 ? '9 ft (centered)' : v + ' ft'), B('gazLights', 'String lights in the gazebo'), B('firepit', 'Fire pit and chairs'), B('loungers', 'Loungers', 'needs 3 ft of deck'), B('fence', 'Safety fence', '$7,000'), B('lawn', 'Green lawn')]],
   ['Sun and time', [R('hour', 'Time of day', .25, clock), R('month', 'Month', 1, v => MON[v])]]];
 const mk = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
 const sync = [];
@@ -113,7 +115,7 @@ $('shot').onclick = () => { frame(true); $('view').toBlob(b => { const a = mk('a
 // ---------- camera
 const o = { t: new T.Vector3(), r: 90, a: 0, e: .5 }; let goal = null, dirty = true;
 const VIEWS = { // name: camera position, look-at
-  Yard: () => [[-32, 27, 98], [6, 2, 24]], Overhead: () => [[0, 118, 36.1], [0, 0, 36]], 'From the patio': () => [[28, 6, 8], [d.x + 1, .5, d.z]], 'Upstairs window': () => [[7, 15.5, 1.5], [d.x + 1, 0, d.z + 3]],
+  Yard: () => [[-32, 27, 98], [6, 2, 24]], Overhead: () => [[0, 118, 36.1], [0, 0, 36]], 'From the gazebo': () => [[18, 5.6, S.patio.z - d.gaz - 7], [d.x + 2, .5, d.z]], 'Upstairs window': () => [[7, 15.5, 1.5], [d.x + 1, 0, d.z + 3]],
   'Across the pool': () => { const a = d.rot * Math.PI / 180, k = d.wid / 2 + 17; return [[d.x - Math.sin(a) * k - 9, 6.5, d.z + Math.cos(a) * k], [d.x + 7, 3.5, d.z - 24]]; }, 'From the hill': () => [[-72, 27, 62], [2, 0, 32]] };
 const setGoal = ([p, t], jump) => { const v = new T.Vector3(...p).sub(new T.Vector3(...t)), g = { t: new T.Vector3(...t), r: v.length(), a: Math.atan2(v.x, v.z), e: Math.asin(v.y / v.length()) };
   const asp = cam.aspect; if (asp < 1 && g.e > .2 && g.r > 60) g.r *= Math.min(1.35, 1 / asp); while (g.a - o.a > Math.PI) g.a -= 2 * Math.PI; while (g.a - o.a < -Math.PI) g.a += 2 * Math.PI; if (jump || matchMedia('(prefers-reduced-motion:reduce)').matches) { o.t.copy(g.t); o.r = g.r; o.a = g.a; o.e = g.e; goal = null; } else goal = g; dirty = true; };

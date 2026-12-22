@@ -10,6 +10,9 @@ window.SITE = {
   lat: 38.4,
   azX: 145.8,                                        // compass bearing of +x (sat)
   patio: { x: 36, z: 30 },                           // owner
+  // Existing 12 x 20 hardtop gazebo: size and centring along x from owner; its distance
+  // from the yard edge of the patio read from photos (about 1.5 ft; 9 would be dead centre).
+  gazebo: { x: 18, w: 20, d: 12, fromEdge: 1.5, eave: 7.3, mid: 9.4, top: 10.4 },
   house: { x0: 1.5, x1: 35.7, z1: 0, z0: -45, eave: 18.6, ridge: 25 }, // video; depth sat; ridge eye
   annex: { x0: -17, x1: 1.5, z0: -40, z1: -13, high: 13, low: 9 },     // video; depth sat; heights eye
   windows: [                                         // back wall: x0, x1, y0, y1 (video)

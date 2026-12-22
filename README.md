@@ -14,7 +14,9 @@ Run it locally: `python3 -m http.server` in this folder, then open http://localh
 
 ## Accuracy
 
-Scaled to the 36 × 30 ft patio. The patio, back wall, windows, block wall and bank came from a camera reconstruction of the walkthrough video (194 frames, 0.7 px average error). In that reconstruction the patio came out about 35.1 × 30.8 ft, so expect video measurements to be within roughly 3 to 5%. House depth, tree line and the downhill edge were traced from satellite view and can be off by several feet. Roof height, side windows and individual trees are by eye.
+Scaled to the 36 × 30 ft patio. The patio, back wall, windows, block wall and bank came from a camera reconstruction of the walkthrough video (194 frames, 0.7 px average error). In that reconstruction the patio came out about 35.1 × 30.8 ft, so expect video measurements to be within roughly 3 to 5%. The yard is as it was in that August 2025 video, before any later grading. The 12 × 20 ft gazebo was added from later photos; its position is `gazebo.fromEdge` in `js/site-data.js`.
+
+House depth, tree line and the downhill edge were traced from satellite view and can be off by several feet. Roof height, side windows and individual trees are by eye.
 
 This is for choosing a design. The builder must measure on site, and a soils report should settle where the pool can go.
 
