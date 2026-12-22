@@ -45,7 +45,7 @@ function house(g, out, m) {
   // garage doors: trim, raised panels, a row of small windows
   const garage = (o, z, n) => { board(o.x0 - .5, o.x0, 0, o.h + .45, z, trim, .3); board(o.x1, o.x1 + .5, 0, o.h + .45, z, trim, .3); board(o.x0 - .6, o.x1 + .6, o.h, o.h + .5, z, trim, .34); board(o.x0, o.x1, 0, o.h, z, door, .08); const w = (o.x1 - o.x0) / n, h = o.h / 4;
     for (let r = 0; r < 4; r++) { if (r) board(o.x0, o.x1, r * h - .03, r * h + .03, z - .04, std({ color: '#7f8886' }), .04); for (let i = 0; i < n; i++) board(o.x0 + i * w + .28, o.x0 + (i + 1) * w - .28, r * h + .42, (r + 1) * h - .42, z - .06, r < 3 ? panel : dark, .07); } };
-  garage(G, F.z, 4); garage(C, C.z, 2);
+  garage(G, F.z, 4); garage(C, A.z0, 2);
   // front door, slab, stone pier and the lean-to porch roof
   const D = F.door; board(D.x0, D.x1, 0, D.h, F.z, trim, .16); board(D.x0 + .4, D.x1 - .4, .1, D.h - .4, F.z - .06, std({ color: '#3b4a48', roughness: .5 }), .12); const dx = mid(D.x0, D.x1); board(dx - .85, dx + .85, D.h - 2, D.h - .9, F.z - .14, glass, .06); board(dx - .04, dx + .04, D.h - 2, D.h - .9, F.z - .18, black, .05); board(dx - .85, dx + .85, D.h - 1.49, D.h - 1.41, F.z - .18, black, .05); board(D.x1 - .75, D.x1 - .6, 2.9, 4, F.z - .16, black, .15);
   box(W.x0 - P.x0 + .4, .16, F.z - W.z + .4, std({ color: '#b5b2aa' }), mid(P.x0, W.x0), -.02, mid(W.z, F.z) - .1, g);
@@ -53,22 +53,25 @@ function house(g, out, m) {
   const py = (x) => lerp(P.low, P.high, (x - P.x0) / (W.x0 - P.x0)); slope(P.x0, P.low, W.x0, P.high, W.z, F.z + .1);
   wallShape([[P.x - .5, 8.95], [W.x0, 8.95], [W.x0, P.high - .3], [P.x - .5, py(P.x - .5) - .3]], P.z - .25, P.z + .05, sid); board(P.x - .5, W.x0, 8.75, 9.1, P.z - .2, trim, .3); box(.3, .35, F.z - P.z, trim, P.x - .3, 8.92, mid(P.z, F.z), g); box(.4, .45, F.z - W.z, trim, P.x0 + .05, P.low - .2, mid(W.z, F.z), g);
   lightsAlong([P.x - .2, py(P.x) - .5, P.z - .3], [W.x0 - .3, P.high - .6, P.z - .3], 4);
-  // single garage: the front part is narrower than the part measured from the back yard
-  const ay = (x) => lerp(A.low, A.high, (x - C.wall) / (A.x1 - C.wall)); wallShape([[C.wall, -.1], [A.x1, -.1], [A.x1, A.high], [C.wall, A.low]], C.z, F.annexStep, st); slope(C.wall - 1, ay(C.wall - 1) + .1, A.x1, A.high + .1, C.z - 1.8, F.annexStep + .5);
-  lightsAlong([C.wall + .2, ay(C.wall) - .35, C.z], [A.x1 - .4, A.high - .35, C.z], 7);
+  // single garage: one straight roof falling away from the house, with a gutter along its low edge
+  const pitch = (A.high - A.low) / (A.x1 - A.x0), ay = (x) => A.high - (A.x1 - x) * pitch, low = A.x0 - 1.1, z0 = A.z0 - 1.3, z1 = A.z1 + 1.3;
+  wallShape([[A.x0, -.1], [A.x1, -.1], [A.x1, A.high], [A.x0, A.low]], A.z0, A.z1, st); slope(low, ay(low) + .2, A.x1, A.high + .2, z0, z1);
+  const rake = box(Math.hypot(A.x1 - low, A.high - ay(low)) + .1, .7, .18, trim, mid(low, A.x1), mid(ay(low), A.high) - .08, z1 + .05, g); rake.rotation.z = Math.atan(pitch);
+  box(.4, .45, z1 - z0 + .3, trim, low - .12, ay(low) - .02, mid(z0, z1), g);
+  lightsAlong([A.x0 + .2, ay(A.x0) - .35, A.z0], [A.x1 - .4, A.high - .35, A.z0], 7);
   // main eave between the gables, and the long eave on the tree side
   lightsAlong([B.x1 + .4, H.eave - .45, F.z], [W.x0 - .4, H.eave - .45, F.z], 4); lightsAlong([H.x1 + .06, H.eave - .45, W.z + .5], [H.x1 + .06, H.eave - .45, -.5], 27, 1);
   // tree side: windows, meter panel, air conditioner
   for (const [z0, z1, y0, y1] of F.sideWindows) { const w = z1 - z0, h = y1 - y0; box(.14, h + .4, w + .4, trim, H.x1 + .05, mid(y0, y1), mid(z0, z1), g); box(.1, h, w, glass, H.x1 + .11, mid(y0, y1), mid(z0, z1), g); }
   box(.6, 3.4, 1.6, std({ color: '#a9adab' }), H.x1 + .3, 4.6, -36.5, g); box(3, 3.4, 3, std({ color: '#9b9e9b', metalness: .3, roughness: .6 }), H.x1 + 2.4, 1.6, -3, g);
   // wall lanterns by the garage doors, floodlight over the big one
-  for (const [x, z] of [[mid(A.x1, G.x0 - .5), F.z], [mid(C.wall, C.x0 - .5), C.z]]) { box(.4, .8, .4, black, x, 7, z - .4, g); box(.26, .5, .26, m.lamp, x, 7, z - .4, g); } box(.7, .35, .4, black, vx, 8.6, F.z - .25, g);
+  for (const [x, z] of [[mid(A.x1, G.x0 - .5), F.z], [mid(A.x0, C.x0 - .5), A.z0]]) { box(.4, .8, .4, black, x, 7, z - .4, g); box(.26, .5, .26, m.lamp, x, 7, z - .4, g); } box(.7, .35, .4, black, vx, 8.6, F.z - .25, g);
 
   // roofline lights: bulbs, plus soft pools of light on the wall below each one
   const wash = new T.MeshBasicMaterial({ map: fan, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, color: '#eef4ff', toneMapped: false, side: T.DoubleSide }), bulb = new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
   const rig = new T.Group(), im = new T.InstancedMesh(new T.PlaneGeometry(2.5, 4.4), wash, lights.length), ib = new T.InstancedMesh(new T.SphereGeometry(.09, 6, 5), bulb, lights.length), o = new T.Object3D(); g.add(rig); rig.add(im, ib); im.frustumCulled = ib.frustumCulled = false; im.renderOrder = 3;
   lights.forEach(([x, y, z, f], i) => { o.rotation.y = f ? Math.PI / 2 : Math.PI; o.position.set(x + (f ? .12 : 0), y - 2.2, z - (f ? 0 : .3)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); o.position.set(x + (f ? .5 : 0), y, z - (f ? 0 : .55)); o.updateMatrix(); ib.setMatrixAt(i, o.matrix); });
-  const spill = [[30, 15, W.z - 9], [11, 14, F.z - 12], [-4, 9, C.z - 9], [H.x1 + 9, 14, -24]].map(p => { const l = new T.PointLight('#e8f0ff', 0, 42, 2); l.position.set(...p); rig.add(l); return l; });
+  const spill = [[30, 15, W.z - 9], [11, 14, F.z - 12], [-4, 9, A.z0 - 9], [H.x1 + 9, 14, -24]].map(p => { const l = new T.PointLight('#e8f0ff', 0, 42, 2); l.position.set(...p); rig.add(l); return l; });
   out.roofline = (k) => { rig.visible = k > .02; wash.opacity = k * .75; for (const l of spill) l.intensity = k * .55; };
 }
 
