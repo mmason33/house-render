@@ -18,6 +18,7 @@ const tile = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#1c2a33'; g.fillRe
 
 function planeUV(w, d) { const g = new T.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w, u.getY(i) * d); return g; }
 
+const deckMat = (d) => { const col = DECK[d.deckFinish]; return cut(std(col ? { color: col, map: d.deckFinish === 'travertine' ? tex.stamped : null, roughness: .85 } : { map: tex.stamped })); };
 function build(d) {
   const root = new T.Group(); root.position.set(d.x, 0, d.z); root.rotation.y = -d.rot * Math.PI / 180;
   const L = d.len, W = d.wid, D = d.depth, hl = L / 2, hw = W / 2, wl = -.35, out = { root, lights: [], falls: [] };
@@ -40,7 +41,7 @@ function build(d) {
   const cop = std({ color: '#d9ceb6', roughness: .75 }); for (const s of [-1, 1]) { box(L + 2, .2, 1, cop, 0, .16, s * (hw + .5), root); box(1, .2, W, cop, s * (hl + .5), .16, 0, root); }
   // deck
   if (d.deck > 0) {
-    const col = DECK[d.deckFinish], dm = cut(std(col ? { color: col, map: d.deckFinish === 'travertine' ? tex.stamped : null, roughness: .85 } : { map: tex.stamped })), k = d.deck + 1;
+    const dm = deckMat(d), k = d.deck + 1;
     const dg = box(L + 2 * k, .4, W + 2 * k, dm, 0, -.13, 0, root); dg.castShadow = false;
   }
   // water
@@ -93,7 +94,7 @@ function pathCurve(d, { circle: end }) {
   return new T.CatmullRomCurve3(way.map(([x, z]) => new T.Vector3(x, 0, z)), false, 'centripetal');
 }
 function slatePath(d, g, out, Z) {
-  let seed = 77; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, P = window.SITE.patio, half = 1.9, { blocked, plantable, circle: end } = Z;
+  let seed = 77; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, P = window.SITE.patio, half = 1.9, { blocked, circle: end } = Z;
   const curve = Z.curve, n = Math.round(curve.getLength() / 1.6);
   const pos = [], col = [], laid = [], tones = ['#5c6870', '#6b7780', '#4d5960', '#6a6675', '#5f7068', '#7d6f63'].map(h => new T.Color(h));
   const stone = (q) => { // rounded slab from a rough outline, 1.5 in proud of the soil
@@ -113,15 +114,9 @@ function slatePath(d, g, out, Z) {
   Garden.pathGround(d, g, Z, curve, laid);
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
   const slate = new T.Mesh(geo, std({ vertexColors: true, roughness: .75, side: T.DoubleSide })); slate.receiveShadow = true; g.add(slate);
-  // thyme, lavender and little lanterns along the edges
-  const tuft = [], iron = std({ color: '#26231f' }), glow = std({ color: '#ffe2ad', emissive: '#ffb65c', emissiveIntensity: 0 }); out.glow.push(glow);
-  for (let i = 1; i < n; i++) { const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n);
-    for (const k of [-1, 1]) for (let j = 0; j < 2; j++) { if (rand() < .3) continue; const w = k * (half + .55 + rand() * .7), x = p.x - t.z * w + (rand() - .5), z = p.z + t.x * w + (rand() - .5), r = .2 + rand() * .32; if (!plantable(x, z, r)) continue; tuft.push([x, r * .2, z, r, r * .6, 0]);
-      if (rand() > .55) for (let q = 0; q < 9; q++) tuft.push([x + (rand() - .5) * r * 1.6, r * .9 + rand() * .3, z + (rand() - .5) * r * 1.6, .06, .3 + rand() * .22, 1]); }
-    if (i % 6 === 3) { const w = (i % 12 === 3 ? 1 : -1) * (half + .5), x = p.x - t.z * w, z = p.z + t.x * w; if (!blocked(x, z, .3)) { box(.1, 1.3, .1, iron, x, .55, z, g); box(.34, .4, .34, glow, x, 1.35, z, g); box(.5, .08, .5, iron, x, 1.6, z, g); } } }
-  const plants = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), std({ color: '#ffffff' }), tuft.length), at = new T.Object3D(), hue = new T.Color();
-  tuft.forEach(([x, y, z, r, h, flower], i) => { at.position.set(x, y, z); at.scale.set(r, h, r); at.rotation.y = i; at.updateMatrix(); plants.setMatrixAt(i, at.matrix); plants.setColorAt(i, hue.set(flower ? ['#8468b5', '#9a7cc8'][i % 2] : ['#6d8a45', '#7f9a55', '#5b7a3c'][i % 3])); });
-  plants.castShadow = true; plants.frustumCulled = false; g.add(plants);
+  // little lanterns along the edges
+  const iron = std({ color: '#26231f' }), glow = std({ color: '#ffe2ad', emissive: '#ffb65c', emissiveIntensity: 0 }); out.glow.push(glow);
+  for (let i = 3; i < n; i += 6) { const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n), w = (i % 12 === 3 ? 1 : -1) * (half + .5), x = p.x - t.z * w, z = p.z + t.x * w; if (!blocked(x, z, .3)) { box(.1, 1.3, .1, iron, x, .55, z, g); box(.34, .4, .34, glow, x, 1.35, z, g); box(.5, .08, .5, iron, x, 1.6, z, g); } }
   for (const q of [.3, .75]) { const p = curve.getPointAt(q), l = new T.PointLight('#ffb65c', 0, 22, 2); l.position.set(p.x, 1.8, p.z); l.userData.k = .9; g.add(l); out.lights.push(l); }
 }
 
@@ -137,7 +132,7 @@ function extras(d) {
   if (d.path) { slatePath(d, g, out, Z); if (Z.circle && !d.firepit) for (const s of [-1, 1]) { const c = new T.Group(); c.position.set(Z.circle[0] + s * 2, .05, Z.circle[1] + 1.4); c.rotation.y = Math.PI - s * .35; g.add(c); chair(c); } }
   if (d.firepit && Z.pit) Garden.firepit(g, out, Z.pit);
   if (Z.shed) Garden.shed(g, Z.shed);
-  out.fill = Garden.surface(d, g, Z);
+  out.fill = Garden.surface(d, g, Z); out.apron = Garden.apron(g, Z, deckMat(d), d.deckFinish === 'match'); out.court = Garden.court(d, g, Z);
   if (d.hardscape) Garden.hardscape(d, g, Z);
   if (d.plants) Garden.planting(d, g, Z);
   // pieces that follow the pool

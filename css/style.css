@@ -27,7 +27,7 @@ button[aria-pressed=true],button[aria-checked=true]{background:var(--ink);color:
 fieldset{border:0;margin:0;padding:0}
 .f{padding:10px 0;border-bottom:1px solid var(--line)}.f>label,.f>.l{display:flex;justify-content:space-between;font-weight:600}.f output{color:var(--pool)}
 .f small{color:var(--dim);font-weight:400;font-size:14px}
-input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--pool)}
+input[type=range]{touch-action:pan-y;width:100%;height:36px;margin:0;accent-color:var(--pool)}
 .opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.opts button{display:flex;align-items:center;gap:7px;font-size:15px;padding:4px 12px}
 .opts i{width:18px;height:18px;border-radius:50%;border:1px solid #0004}
 .sw{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:600;gap:10px;cursor:pointer;border-bottom:1px solid var(--line)}.sw input{width:22px;height:22px;accent-color:var(--pool);flex:none}.sw small{color:var(--dim);font-weight:400}
