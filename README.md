@@ -8,6 +8,7 @@ Run it locally: `python3 -m http.server` in this folder, then open http://localh
 
 - `js/site-data.js`: every measurement of the existing house and yard, in feet, with its source. Correct these after a tape measure or survey and the whole model follows.
 - `js/scene.js`: draws the ground, house, patio, block wall, trees and sun.
+- `js/front.js`: draws the street side of the house, its roofline lights, the driveway and the flower bed.
 - `js/pool.js`: draws the proposed pool, deck, gazebo, slate path and furniture.
 - `js/garden.js`: draws the ground cover, fire pit, hardscape and low-water plants, and holds their clearance distances and ground cover prices.
 - `js/app.js`: camera, controls, clearance checks, estimate, saving.
@@ -17,7 +18,9 @@ Run it locally: `python3 -m http.server` in this folder, then open http://localh
 
 Scaled to the 36 × 30 ft patio. The patio, back wall, windows, block wall and bank came from a camera reconstruction of the walkthrough video (194 frames, 0.7 px average error). In that reconstruction the patio came out about 35.1 × 30.8 ft, so expect video measurements to be within roughly 3 to 5%. The fence and downhill edge (`fence`, `clearing` and `edge` in `js/site-data.js`) come from the angles in photos taken after the yard was graded, good to roughly 5 to 10 ft; where the fence joins the block wall is assumed. The 12 × 20 ft gazebo was added from later photos; its position is `gazebo.fromEdge` in `js/site-data.js`.
 
-House depth and the uphill lot shape were traced from satellite view and can be off by several feet. Roof height, side windows and individual trees are by eye.
+House depth and the uphill lot shape were traced from satellite view and can be off by several feet. Roof height and individual trees are by eye.
+
+The front (`front` in `js/site-data.js`) was solved from three photos together (about 6 px average error at 2000 px), scaled by 7 ft garage doors. It came out about 9% wider than the back of the house measured from the video, so front widths are drawn narrower to fit. Tape measurements of the front should settle this. The place where the single garage changes width, and the driveway past the garages, are assumed.
 
 This is for choosing a design. The builder must measure on site, and a soils report should settle where the pool can go.
 

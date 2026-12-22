@@ -2,7 +2,7 @@
 (() => {
 const S = window.SITE, T = THREE, Y = window.Yard, $ = (i) => document.getElementById(i);
 const START = { len: 32, wid: 16, depth: 6, x: -23.5, z: 20, rot: 90, deck: 4, spa: true, shelf: true, wall: 1.5, falls: 3,
-  finish: 'blue', deckFinish: 'match', light: 'blue', gaz: S.gazebo.fromEdge, gazLights: false, firepit: true, path: true, hardscape: true, fill: 'gravel', fillOut: 0, plants: true, loungers: true, fence: false, lawn: false, month: 6, hour: 17.5 };
+  finish: 'blue', deckFinish: 'match', light: 'blue', gaz: S.gazebo.fromEdge, gazLights: false, firepit: true, path: true, hardscape: true, fill: 'gravel', fillOut: 0, plants: true, loungers: true, fence: false, lawn: false, roofline: true, month: 6, hour: 17.5 };
 const RANGE = { len: [15, 45], wid: [8, 22], depth: [3.5, 8], x: [-60, 45], z: [5, 120], rot: [-90, 90], deck: [0, 10], wall: [0, 3], falls: [0, 4], gaz: [0, 16], fillOut: [0, 40], month: [0, 11], hour: [5, 22] };
 const clean = (o) => { const r = { ...START }; if (o && typeof o === 'object') for (const k in START) if (k in o && typeof o[k] === typeof START[k]) r[k] = k in RANGE ? (Number.isFinite(o[k]) ? Y.clamp(o[k], ...RANGE[k]) : START[k]) : o[k];
   if (!(r.fill in Garden.FILL)) r.fill = START.fill;
@@ -33,7 +33,7 @@ function light() {
   sunL.position.copy(sunL.target.position).addScaledVector(dir, 200); const n = 1 - Y.smooth(-3, 8, alt);
   gl.toneMappingExposure = Y.lerp(1.15, .92, day);
   for (const l of pool.lights) l.intensity = n * 2.6; pool.water.emissive.set(pool.glow); pool.water.emissiveIntensity = n * .3; pool.shell.emissiveIntensity = Y.lerp(.3 * up + .04, 1.6, n); pool.shell.emissive.set(n > .5 ? pool.glow : '#cfeffc');
-  for (const l of ext.lights) l.intensity = n * l.userData.k; for (const m of ext.glow) m.emissiveIntensity = n * 2.2; for (const l of world.lamps) l.intensity = n * 1.1; world.glass.emissiveIntensity = n * .55;
+  for (const l of ext.lights) l.intensity = n * l.userData.k; for (const m of ext.glow) m.emissiveIntensity = n * 2.2; for (const l of world.lamps) l.intensity = n * 1.1; world.glass.emissiveIntensity = n * .55; world.lampGlass.emissiveIntensity = n * 2; world.roofline(d.roofline ? n : 0);
   const old = envT; envT = pm.fromScene(envS, 0, .1, 700); scene.environment = envT.texture; if (old) old.dispose();
   scene.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !o.material.userData.e) { o.material.userData.e = 1; if (o.material !== pool.water && o.material !== world.glass) o.material.envMapIntensity = .35; } });
   gl.shadowMap.needsUpdate = true;
@@ -89,6 +89,7 @@ const UI = [['Pool', [R('len', 'Length', 1, v => v + ' ft'), R('wid', 'Width', 1
   ['Finishes', [O('finish', 'Pool interior', [['white', 'White plaster', '#bfeaf0'], ['blue', 'Blue pebble', '#2f8fbd'], ['dark', 'Midnight pebble', '#173f63'], ['green', 'Lagoon pebble', '#36958b']]), R('deck', 'Deck width', 1, v => v ? v + ' ft' : 'None'), O('deckFinish', 'Deck surface', [['match', 'Match patio', '#b3aca2'], ['travertine', 'Travertine', '#d6c6a8'], ['sand', 'Sand', '#c8b08a'], ['grey', 'Grey broom', '#9d9d9b']]), O('light', 'Pool lights', Object.entries(Pool.LIGHT).map(([k, c]) => [k, k[0].toUpperCase() + k.slice(1), c]))]],
   ['Yard', [R('gaz', 'Gazebo to yard edge of patio', .5, v => v === 9 ? '9 ft (centered)' : v + ' ft'), B('gazLights', 'String lights in the gazebo'), B('path', 'Slate walking path'), O('fill', 'Cover the bare dirt', [['dirt', 'Leave dirt', '#c9a368'], ['gravel', 'Decomposed granite', '#c3b8a5'], ['pavers', 'Pavers', '#b3aca2'], ['turf', 'Artificial turf', '#547f40'], ['grass', 'Buffalograss', '#94a262']]),
     R('fillOut', 'How far past the pool line', 1, v => v ? v + ' ft' : 'Stop at pool line'), B('hardscape', 'Paver walkways, side gravel, boulders'), B('plants', 'Low-water plants'), B('firepit', 'Stone fire pit and bench', 'wood burning'), B('loungers', 'Loungers', 'needs 3 ft of deck'), B('fence', 'Safety fence', '$7,000'), B('lawn', 'Green lawn')]],
+  ['Front of the house', [B('roofline', 'Roofline lights', 'on after dark')]],
   ['Sun and time', [R('hour', 'Time of day', .25, clock), R('month', 'Month', 1, v => MON[v])]]];
 const mk = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
 const sync = [];
@@ -121,11 +122,13 @@ $('shot').onclick = () => { frame(true); $('view').toBlob(b => { const a = mk('a
 const o = { t: new T.Vector3(), r: 90, a: 0, e: .5 }; let goal = null, dirty = true;
 const VIEWS = { // name: camera position, look-at
   Yard: () => [[20, 34, 92], [-12, 0, 20]], Overhead: () => [[0, 118, 36.1], [0, 0, 36]], 'From the gazebo': () => [[18, 5.6, S.patio.z - d.gaz - 7], [d.x + 2, .5, d.z]], 'Slate path': () => [[14, 13, 60], [39, 0, 14]], 'Fire pit': () => { const [x, z] = ext.pit || [0, 58]; return [[x - 13, 8, z + 19], [x + 3, 1, z - 5]]; }, 'Upstairs window': () => [[7, 15.5, 1.5], [d.x + 1, 0, d.z + 3]],
-  'Across the pool': () => { const a = d.rot * Math.PI / 180, k = d.wid / 2 + 13, at = (u, y, v) => [d.x + u * Math.cos(a) - v * Math.sin(a), y, d.z + u * Math.sin(a) + v * Math.cos(a)]; return [at(-9, 6.5, k), at(5, 2.5, -24)]; }, 'From the hill': () => [[-72, 27, 62], [2, 0, 32]] };
+  'Across the pool': () => { const a = d.rot * Math.PI / 180, k = d.wid / 2 + 13, at = (u, y, v) => [d.x + u * Math.cos(a) - v * Math.sin(a), y, d.z + u * Math.sin(a) + v * Math.cos(a)]; return [at(-9, 6.5, k), at(5, 2.5, -24)]; }, 'From the hill': () => [[-72, 27, 62], [2, 0, 32]],
+  'Front of house': () => [[15, 6, -94], [13, 9.5, -42]], 'Flower bed': () => [[47, 5, -77], [23, 6.5, -45]] };
 const setGoal = ([p, t], jump) => { const v = new T.Vector3(...p).sub(new T.Vector3(...t)), g = { t: new T.Vector3(...t), r: v.length(), a: Math.atan2(v.x, v.z), e: Math.asin(v.y / v.length()) };
   const asp = cam.aspect; if (asp < 1 && g.e > .2 && g.r > 60) g.r *= Math.min(1.35, 1 / asp); while (g.a - o.a > Math.PI) g.a -= 2 * Math.PI; while (g.a - o.a < -Math.PI) g.a += 2 * Math.PI; if (jump || matchMedia('(prefers-reduced-motion:reduce)').matches) { o.t.copy(g.t); o.r = g.r; o.a = g.a; o.e = g.e; goal = null; } else goal = g; dirty = true; };
 for (const n in VIEWS) { const b = mk('button', { textContent: n }); b.onclick = () => setGoal(VIEWS[n]()); $('cams').append(b); }
-const place = () => { o.e = Y.clamp(o.e, -.25, 1.5705); o.r = Y.clamp(o.r, 6, 230); o.t.x = Y.clamp(o.t.x, -90, 70); o.t.z = Y.clamp(o.t.z, -60, 140); o.t.y = Y.clamp(o.t.y, 0, 25); cam.position.set(o.t.x + o.r * Math.sin(o.a) * Math.cos(o.e), o.t.y + o.r * Math.sin(o.e), o.t.z + o.r * Math.cos(o.a) * Math.cos(o.e)); cam.position.y = Math.max(cam.position.y, Y.ground(cam.position.x, cam.position.z) + 3); cam.lookAt(o.t); cam.updateMatrixWorld(); };
+const place = () => { o.e = Y.clamp(o.e, -.25, 1.5705); o.r = Y.clamp(o.r, 6, 230); o.t.x = Y.clamp(o.t.x, -90, 70); o.t.z = Y.clamp(o.t.z, -60, 140); o.t.y = Y.clamp(o.t.y, 0, 25); cam.position.set(o.t.x + o.r * Math.sin(o.a) * Math.cos(o.e), o.t.y + o.r * Math.sin(o.e), o.t.z + o.r * Math.cos(o.a) * Math.cos(o.e)); cam.position.y = Math.max(cam.position.y, Y.ground(cam.position.x, cam.position.z) + 3); cam.lookAt(o.t); cam.updateMatrixWorld();
+  const tz = cam.position.z < -48 ? -45 : 25; if (sunL.target.position.z !== tz) { sunL.target.position.z = tz; light(); } }; // shadows follow to the street side
 const cv = $('view'), ptr = new Map(), ray = new T.Raycaster(); let moving = false, grab = null, moved = false;
 const hit = (e) => { const r = cv.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam); return ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3()); };
 $('move').onclick = () => { moving = !moving; $('move').setAttribute('aria-pressed', moving); $('move').textContent = moving ? 'Done moving' : 'Move pool'; if (moving) { setGoal(VIEWS.Overhead()); say(''); } };
@@ -143,7 +146,7 @@ cv.oncontextmenu = (e) => e.preventDefault(); cv.addEventListener('wheel', (e) =
 const lm = new T.LineBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true }), lines = new T.LineSegments(new T.BufferGeometry(), lm); lines.renderOrder = 9; lines.frustumCulled = false; scene.add(lines);
 const lab = [...Array(6)].map((_, i) => { const s = mk('span'); if (i < 2) s.className = 'p'; $('labels').append(s); return s; });
 function measure() {
-  lines.visible = dims; const c = corners(), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], M = [], seg = [], pts = along(8);
+  const show = dims && cam.position.z > -40; lines.visible = show; const c = corners(), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], M = [], seg = [], pts = along(8);
   M.push([mid(c[0], c[1]), num(d.len) + ' ft'], [mid(c[1], c[2]), num(d.wid) + ' ft']);
   const w = pts.reduce((a, b) => b[0] < a[0] ? b : a); if (F.wall > 0) { seg.push([S.wall.face, w[1]], w); M.push([mid([S.wall.face, w[1]], w), ft(F.wall) + ' to block wall']); }
   const h = pts.reduce((a, b) => b[1] < a[1] ? b : a), hx = Y.clamp(d.x, S.house.x0, S.house.x1); if (h[1] > 0 && hx > d.x - d.len / 2 && hx < d.x + d.len / 2) { seg.push([hx, 0], [hx, h[1]]); M.push([[hx, h[1] * .45], ft(h[1]) + ' to house']); }
@@ -152,7 +155,7 @@ function measure() {
   if (F.edge > 0) { seg.push(best[1], best[2]); M.push([mid(best[1], best[2]), `~${ft(F.edge)} to slope`]); }
   lines.geometry.setAttribute('position', new T.Float32BufferAttribute(seg.flatMap(p => [p[0], .45, p[1]]), 3));
   const W = cv.clientWidth, H = cv.clientHeight, v = new T.Vector3();
-  lab.forEach((s, i) => { const m = dims && M[i]; if (m) { v.set(m[0][0], .6, m[0][1]).project(cam); if (v.z < 1 && Math.abs(v.x) < .98 && Math.abs(v.y) < .95) { s.textContent = m[1]; s.hidden = false; s.style.transform = `translate(${(v.x + 1) * W / 2}px,${(1 - v.y) * H / 2}px) translate(-50%,-50%)`; return; } } s.hidden = true; });
+  lab.forEach((s, i) => { const m = show && M[i]; if (m) { v.set(m[0][0], .6, m[0][1]).project(cam); if (v.z < 1 && Math.abs(v.x) < .98 && Math.abs(v.y) < .95) { s.textContent = m[1]; s.hidden = false; s.style.transform = `translate(${(v.x + 1) * W / 2}px,${(1 - v.y) * H / 2}px) translate(-50%,-50%)`; return; } } s.hidden = true; });
 }
 function size() { const w = $('stage').clientWidth, h = $('stage').clientHeight; gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.setSize(w, h, false); cam.aspect = w / h; cam.fov = cam.aspect < 1 ? 60 : 50; cam.updateProjectionMatrix(); dirty = true; }
 let last = 0; const still = matchMedia('(prefers-reduced-motion:reduce)');
