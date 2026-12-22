@@ -132,7 +132,7 @@ function extras(d) {
   if (d.path) { slatePath(d, g, out, Z); if (Z.circle && !d.firepit) for (const s of [-1, 1]) { const c = new T.Group(); c.position.set(Z.circle[0] + s * 2, .05, Z.circle[1] + 1.4); c.rotation.y = Math.PI - s * .35; g.add(c); chair(c); } }
   if (d.firepit && Z.pit) Garden.firepit(g, out, Z.pit);
   if (Z.shed) Garden.shed(g, Z.shed);
-  out.fill = Garden.surface(d, g, Z); out.apron = Garden.apron(g, Z, deckMat(d), d.deckFinish === 'match'); out.court = Garden.court(d, g, Z);
+  out.fill = Garden.surface(d, g, Z); out.apron = Garden.apron(g, Z, deckMat(d), d.deckFinish === 'match'); out.court = Garden.court(g, Z); out.drain = Drainage.draw(d, g, Z);
   if (d.hardscape) Garden.hardscape(d, g, Z);
   if (d.plants) Garden.planting(d, g, Z);
   // pieces that follow the pool

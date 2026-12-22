@@ -2,11 +2,10 @@
 (() => {
 const S = window.SITE, T = THREE, Y = window.Yard, $ = (i) => document.getElementById(i);
 const START = { len: 32, wid: 16, depth: 6, x: -23.5, z: 20, rot: 90, deck: 4, spa: true, shelf: true, wall: 1.5, falls: 3,
-  finish: 'blue', deckFinish: 'match', join: true, court: 'concrete', light: 'blue', firepit: true, shed: true, shedW: 20, shedD: 12, path: true, around: 'granite', hardscape: true, fill: 'gravel', fillOut: 0, plants: true, loungers: true, fence: false, lawn: false, roofline: true, month: 6, hour: 17.5 };
+  finish: 'blue', deckFinish: 'match', join: true, court: true, drain: true, light: 'blue', firepit: true, shed: true, shedW: 20, shedD: 12, path: true, around: 'granite', hardscape: true, fill: 'gravel', fillOut: 0, plants: true, loungers: true, fence: false, lawn: false, roofline: true, month: 6, hour: 17.5 };
 const RANGE = { len: [15, 45], wid: [8, 22], depth: [3.5, 8], x: [-60, 45], z: [5, 120], rot: [-90, 90], deck: [0, 10], wall: [0, 3], falls: [0, 4], fillOut: [0, 40], shedW: [8, 28], shedD: [8, 16], month: [0, 11], hour: [5, 22] };
 const clean = (o) => { const r = { ...START }; if (o && typeof o === 'object') for (const k in START) if (k in o && typeof o[k] === typeof START[k]) r[k] = k in RANGE ? (Number.isFinite(o[k]) ? Y.clamp(o[k], ...RANGE[k]) : START[k]) : o[k];
   if (!Garden.AROUND.includes(r.around)) r.around = START.around;
-  if (!(r.court in Garden.COURT)) r.court = START.court;
   if (!(r.fill in Garden.FILL)) r.fill = START.fill;
   if (!Pool.WATER[r.finish]) r.finish = START.finish; if (!Pool.LIGHT[r.light]) r.light = START.light; if (!['match', 'travertine', 'grey', 'sand'].includes(r.deckFinish)) r.deckFinish = 'match'; r.falls = Math.round(r.falls); return r; };
 const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
@@ -41,11 +40,11 @@ function light() {
   gl.shadowMap.needsUpdate = true;
 }
 const drop = (g) => { if (!g) return; scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); };
-let lawn = false;
+let lawn = false, flow = false; // flow: arrows and buried pipe, shown in the Drainage view
 function rebuild() {
   drop(pool?.root); drop(ext?.root); pool = Pool.build(d); ext = Pool.extras(d); scene.add(pool.root, ext.root);
   if (lawn !== d.lawn) { lawn = d.lawn; world.paint(lawn); }
-  light(); facts(); dirty = true;
+  if (ext.drain) ext.drain.flow.visible = flow; light(); facts(); dirty = true;
 }
 
 // ---------- geometry facts
@@ -67,6 +66,7 @@ function facts() {
   if (F.patio <= 0 && F.house > 0) w.push('The pool cuts into the existing patio, so some concrete has to come out.');
   if ((d.fill === 'turf' || d.fill === 'grass') && ext.fill.pit < Garden.PIT_CLEAR) w.push(`${d.fill === 'turf' ? 'Artificial turf' : 'Buffalograss'} would come within ${ft(ext.fill.pit)} of the fire pit. ${d.fill === 'turf' ? 'It can melt or burn' : 'It dries to straw in winter'}, and anything that burns should be ${Garden.PIT_CLEAR} ft away.`);
   if (ext.shed) { const gap = rectDist(corners(), ...ext.shed); if (gap < 5) w.push(gap <= 0 ? 'The pool overlaps the shed.' : `Only ${ft(gap)} from the shed. Digging that close can undermine it.`); }
+  if (d.drain && !ext.drain) w.push('The drain pipe has no clear way across the yard with the pool here, so the drainage is hidden.');
   if (d.firepit && !ext.pit) w.push(`No spot left for the fire pit that is ${Garden.PIT_CLEAR} ft from the house, gazebo and shed, so it is hidden.`);
   $('warn').replaceChildren(...(w.length ? w : ['At least 5 ft from the house, 10 ft from the block wall and about 15 ft from the downhill edge.']).map(t => { const li = document.createElement('li'); li.textContent = t; if (!w.length) li.className = 'ok'; return li; }));
   money();
@@ -81,7 +81,8 @@ function money() {
   const f = Garden.FILL[d.fill], sq = ext.fill.area; if (f && sq) L.push([`${f[0]}, ${sq.toLocaleString()} sq ft`, sq * f[1], sq * f[2]]);
   let lo = L.reduce((s, l) => s + l[1], 0), hi = L.reduce((s, l) => s + (l[2] || l[1]), 0); if (d.deck > 0) { const k = d.deck + 1, q = (d.len + 2 * k) * (d.wid + 2 * k) - (d.len + 2) * (d.wid + 2); lo += q * 12; hi += q * 25; L.push([`New deck, ${Math.round(q)} sq ft`, q * 12, q * 25]); }
   if (ext.apron) { lo += ext.apron * 12; hi += ext.apron * 25; L.push([`Concrete to patio, ${ext.apron} sq ft`, ext.apron * 12, ext.apron * 25]); }
-  const c = Garden.COURT[d.court], ca = ext.court.area; if (c && ca) { lo += ca * c[1]; hi += ca * c[2]; L.push([`${c[0]} court, ${ca.toLocaleString()} sq ft`, ca * c[1], ca * c[2]]); if (ext.court.hoop) { lo += 200; hi += 2350; L.push(['Hoop and painted lines', 200, 2350]); } }
+  const c = Garden.COURT, ca = ext.court.area; if (ca) { lo += ca * c[0]; hi += ca * c[1]; L.push([`Side yard concrete, ${ca.toLocaleString()} sq ft`, ca * c[0], ca * c[1]]); if (ext.court.hoop) { lo += 150; hi += 2000; L.push(['Basketball hoop', 150, 2000]); } }
+  if (ext.drain) { const [a, b] = ext.drain.cost; lo += a; hi += b; L.push([`Drainage, ${ext.drain.feet} ft`, a, b]); }
   const r = (v) => Math.round(v / 1000); const tot = r(lo) === r(hi) ? `$${r(lo)}k` : `$${r(lo)}k–$${r(hi)}k`; $('total').textContent = tot;
   $('lines').replaceChildren(...L.map(l => [l[0], l[2] > l[1] ? `${usd(l[1])}–${usd(l[2])}` : usd(l[1])]).concat([['Total before exclusions', tot, 1]]).map(([t, v, k]) => { const e = document.createElement('div'), s = document.createElement('span'), b = document.createElement('b'); s.textContent = t; b.textContent = v; e.append(s, b); if (k) e.className = 't'; return e; }));
 }
@@ -92,7 +93,7 @@ const clock = (h) => { const m = Math.round(h * 60), H = Math.floor(m / 60); ret
 const R = (k, t, step, f) => ({ k, t, step, f }), O = (k, t, o) => ({ k, t, o }), B = (k, t, n) => ({ k, t, b: 1, n });
 const UI = [['Pool', [R('len', 'Length', 1, v => v + ' ft'), R('wid', 'Width', 1, v => v + ' ft'), R('depth', 'Deepest point', .5, v => v + ' ft'), R('rot', 'Rotate', 5, v => v + '°'), B('spa', 'Raised spa'), B('shelf', 'Tanning shelf'), R('wall', 'Raised stone wall', .5, v => v ? v + ' ft high' : 'None'), R('falls', 'Waterfalls in the wall', 1, v => v || 'None')]],
   ['Finishes', [O('finish', 'Pool interior', [['white', 'White plaster', '#bfeaf0'], ['blue', 'Blue pebble', '#2f8fbd'], ['dark', 'Midnight pebble', '#173f63'], ['green', 'Lagoon pebble', '#36958b']]), R('deck', 'Deck width', 1, v => v ? v + ' ft' : 'None'), O('deckFinish', 'Deck surface', [['match', 'Match patio', '#b3aca2'], ['travertine', 'Travertine', '#d6c6a8'], ['sand', 'Sand', '#c8b08a'], ['grey', 'Grey broom', '#9d9d9b']]), B('join', 'Carry the deck to the patio'), O('light', 'Pool lights', Object.entries(Pool.LIGHT).map(([k, c]) => [k, k[0].toUpperCase() + k.slice(1), c]))]],
-  ['Yard', [O('court', 'Basketball area beside the house', [['concrete', 'Concrete', '#bfbbb2'], ['blacktop', 'Blacktop', '#424346'], ['none', 'None', '#c3b8a5']]), B('shed', 'Shed in the back corner'), R('shedW', 'Shed length', 1, v => v + ' ft'), R('shedD', 'Shed depth', 1, v => v + ' ft'), B('path', 'Slate walking path'), O('around', 'Around the path stones', [['dirt', 'Dirt', '#b3895a'], ['clover', 'Grass and clover', '#64853f'], ['granite', 'Decomposed granite', '#c3b8a5'], ['pebbles', 'Pebbles', '#8f887c']]), O('fill', 'Cover the bare dirt', [['dirt', 'Leave dirt', '#c9a368'], ['gravel', 'Decomposed granite', '#c3b8a5'], ['pavers', 'Pavers', '#b3aca2'], ['turf', 'Artificial turf', '#547f40'], ['grass', 'Buffalograss', '#94a262']]),
+  ['Yard', [B('court', 'Concrete basketball area', 'beside the house'), B('drain', 'Drainage concept', 'see the Drainage view'), B('shed', 'Shed in the back corner'), R('shedW', 'Shed length', 1, v => v + ' ft'), R('shedD', 'Shed depth', 1, v => v + ' ft'), B('path', 'Slate walking path'), O('around', 'Around the path stones', [['dirt', 'Dirt', '#b3895a'], ['clover', 'Grass and clover', '#64853f'], ['granite', 'Decomposed granite', '#c3b8a5'], ['pebbles', 'Pebbles', '#8f887c']]), O('fill', 'Cover the bare dirt', [['dirt', 'Leave dirt', '#c9a368'], ['gravel', 'Decomposed granite', '#c3b8a5'], ['pavers', 'Pavers', '#b3aca2'], ['turf', 'Artificial turf', '#547f40'], ['grass', 'Buffalograss', '#94a262']]),
     R('fillOut', 'How far past the pool line', 1, v => v ? v + ' ft' : 'Stop at pool line'), B('hardscape', 'Paver walkways and side gravel'), B('plants', 'Low-water planting beds'), B('firepit', 'Stone fire pit and bench', 'wood burning'), B('loungers', 'Loungers', 'needs 3 ft of deck'), B('fence', 'Safety fence', '$7,000'), B('lawn', 'Green lawn')]],
   ['Front of the house', [B('roofline', 'Roofline lights', 'on after dark')]],
   ['Sun and time', [R('hour', 'Time of day', .25, clock), R('month', 'Month', 1, v => MON[v])]]];
@@ -126,18 +127,19 @@ $('shot').onclick = () => { frame(true); $('view').toBlob(b => { const a = mk('a
 // ---------- camera
 const o = { t: new T.Vector3(), r: 90, a: 0, e: .5 }; let goal = null, dirty = true;
 const VIEWS = { // name: camera position, look-at
-  Yard: () => [[4, 70, -42], [-8, 0, 50]], Overhead: () => [[0, 195, 36.1], [0, 0, 36]], 'Shed': () => [[-6, 15, 52], [-31, 3, 92]], 'Basketball': () => [[-18, 15, 6], [-30, 3, -28]], 'From the gazebo': () => [[18, 5.6, S.patio.z - S.gazebo.fromEdge - 7], [d.x + 2, .5, d.z]], 'Slate path': () => [[14, 13, 60], [39, 0, 14]], 'Fire pit': () => { const [x, z] = ext.pit || [0, 58]; return [[x - 13, 8, z + 19], [x + 3, 1, z - 5]]; }, 'Upstairs window': () => [[7, 15.5, 1.5], [d.x + 1, 0, d.z + 3]],
+  Yard: () => [[4, 70, -42], [-8, 0, 50]], Overhead: () => [[0, 195, 36.1], [0, 0, 36]], 'Shed': () => [[-6, 15, 52], [-31, 3, 92]], 'Basketball': () => [[-18, 15, 6], [-30, 3, -28]], 'Drainage': () => [[3, 160, 48], [3, 0, 12]], 'From the gazebo': () => [[18, 5.6, S.patio.z - S.gazebo.fromEdge - 7], [d.x + 2, .5, d.z]], 'Slate path': () => [[14, 13, 60], [39, 0, 14]], 'Fire pit': () => { const [x, z] = ext.pit || [0, 58]; return [[x - 13, 8, z + 19], [x + 3, 1, z - 5]]; }, 'Upstairs window': () => [[7, 15.5, 1.5], [d.x + 1, 0, d.z + 3]],
   'Across the pool': () => { const a = d.rot * Math.PI / 180, k = d.wid / 2 + 13, at = (u, y, v) => [d.x + u * Math.cos(a) - v * Math.sin(a), y, d.z + u * Math.sin(a) + v * Math.cos(a)]; return [at(-9, 6.5, k), at(5, 2.5, -24)]; }, 'From the hill': () => [[-72, 27, 62], [2, 0, 32]],
   'Front of house': () => [[15, 6, -94], [13, 9.5, -42]], 'Flower bed': () => [[47, 5, -77], [23, 6.5, -45]] };
 const setGoal = ([p, t], jump) => { const v = new T.Vector3(...p).sub(new T.Vector3(...t)), g = { t: new T.Vector3(...t), r: v.length(), a: Math.atan2(v.x, v.z), e: Math.asin(v.y / v.length()) };
   const asp = cam.aspect; if (asp < 1 && g.e > .2 && g.r > 60) g.r *= Math.min(1.35, 1 / asp); while (g.a - o.a > Math.PI) g.a -= 2 * Math.PI; while (g.a - o.a < -Math.PI) g.a += 2 * Math.PI; if (jump || matchMedia('(prefers-reduced-motion:reduce)').matches) { o.t.copy(g.t); o.r = g.r; o.a = g.a; o.e = g.e; goal = null; } else goal = g; dirty = true; };
-for (const n in VIEWS) { const b = mk('button', { textContent: n }); b.onclick = () => setGoal(VIEWS[n]()); $('cams').append(b); }
+const show = (n, jump) => { flow = n === 'Drainage'; if (ext?.drain) ext.drain.flow.visible = flow; setGoal(VIEWS[n](), jump); };
+for (const n in VIEWS) { const b = mk('button', { textContent: n }); b.onclick = () => show(n); $('cams').append(b); }
 const street = () => cam.position.z < -44 && cam.position.y < 45; // down in front of the house, not looking over the roof into the yard
 const place = () => { o.e = Y.clamp(o.e, -.25, 1.5705); o.r = Y.clamp(o.r, 6, 230); o.t.x = Y.clamp(o.t.x, -90, 70); o.t.z = Y.clamp(o.t.z, -60, 140); o.t.y = Y.clamp(o.t.y, 0, 25); cam.position.set(o.t.x + o.r * Math.sin(o.a) * Math.cos(o.e), o.t.y + o.r * Math.sin(o.e), o.t.z + o.r * Math.cos(o.a) * Math.cos(o.e)); cam.position.y = Math.max(cam.position.y, Y.ground(cam.position.x, cam.position.z) + 3); cam.lookAt(o.t); cam.updateMatrixWorld();
   const tz = street() ? -45 : 25; if (sunL.target.position.z !== tz) { sunL.target.position.z = tz; light(); } }; // shadows follow to the street side
 const cv = $('view'), ptr = new Map(), ray = new T.Raycaster(); let moving = false, grab = null, moved = false;
 const hit = (e) => { const r = cv.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam); return ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3()); };
-$('move').onclick = () => { moving = !moving; $('move').setAttribute('aria-pressed', moving); $('move').textContent = moving ? 'Done moving' : 'Move pool'; if (moving) { setGoal(VIEWS.Overhead()); say(''); } };
+$('move').onclick = () => { moving = !moving; $('move').setAttribute('aria-pressed', moving); $('move').textContent = moving ? 'Done moving' : 'Move pool'; if (moving) { show('Overhead'); say(''); } };
 let dims = true; $('dims').onclick = () => { dims = !dims; $('dims').setAttribute('aria-pressed', dims); dirty = true; };
 const pan = (dx, dy) => { const k = o.r / cv.clientHeight, s = Math.sin(o.a), c = Math.cos(o.a); o.t.x -= (dx * c + dy * s) * k; o.t.z -= (-dx * s + dy * c) * k; };
 cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); goal = null; if (moving && ptr.size === 1) { const p = hit(e); if (p) { grab = [d.x - p.x, d.z - p.z]; moved = false; } } else grab = null; };
@@ -158,13 +160,14 @@ side.addEventListener('change', () => setFull(side.matches)); setFull(side.match
 const lm = new T.LineBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true }), lines = new T.LineSegments(new T.BufferGeometry(), lm); lines.renderOrder = 9; lines.frustumCulled = false; scene.add(lines);
 const lab = [...Array(6)].map((_, i) => { const s = mk('span'); if (i < 2) s.className = 'p'; $('labels').append(s); return s; });
 function measure() {
-  const show = dims && !street(); lines.visible = show; const c = corners(), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], M = [], seg = [], pts = along(8);
+  const water = flow && ext.drain, show = (dims || water) && !street(); lines.visible = show; const c = corners(), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], M = [], seg = [], pts = along(8);
   M.push([mid(c[0], c[1]), num(d.len) + ' ft'], [mid(c[1], c[2]), num(d.wid) + ' ft']);
   const w = pts.reduce((a, b) => b[0] < a[0] ? b : a); if (F.wall > 0) { seg.push([S.wall.face, w[1]], w); M.push([mid([S.wall.face, w[1]], w), ft(F.wall) + ' to block wall']); }
   const h = pts.reduce((a, b) => b[1] < a[1] ? b : a), hx = Y.clamp(d.x, S.house.x0, S.house.x1); if (h[1] > 0 && hx > d.x - d.len / 2 && hx < d.x + d.len / 2) { seg.push([hx, 0], [hx, h[1]]); M.push([[hx, h[1] * .45], ft(h[1]) + ' to house']); }
   const side = pts.filter(p => p[0] < 0 && p[1] > 2 && p[1] < S.patio.z - 2); if (side.length && F.patio > 0) { const q = side.reduce((a, b) => b[0] > a[0] ? b : a); seg.push([0, q[1]], q); M.push([mid([0, q[1]], q), ft(-q[0]) + ' to patio']); }
   let best = [1e9]; for (const p of pts) for (let i = 0; i < S.edge.length - 1; i++) { const [a, b] = [S.edge[i], S.edge[i + 1]], dx = b[0] - a[0], dz = b[1] - a[1], t = Y.clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), q = [a[0] + t * dx, a[1] + t * dz], m = Math.hypot(p[0] - q[0], p[1] - q[1]); if (m < best[0]) best = [m, p, q]; }
   if (F.edge > 0) { seg.push(best[1], best[2]); M.push([mid(best[1], best[2]), `~${ft(F.edge)} to slope`]); }
+  if (water) { M.splice(0, M.length, ...water.labels); seg.length = 0; }
   lines.geometry.setAttribute('position', new T.Float32BufferAttribute(seg.flatMap(p => [p[0], .45, p[1]]), 3));
   const W = cv.clientWidth, H = cv.clientHeight, v = new T.Vector3();
   lab.forEach((s, i) => { const m = show && M[i]; if (m) { v.set(m[0][0], .6, m[0][1]).project(cam); if (v.z < 1 && Math.abs(v.x) < .98 && Math.abs(v.y) < .95) { s.textContent = m[1]; s.hidden = false; s.style.transform = `translate(${(v.x + 1) * W / 2}px,${(1 - v.y) * H / 2}px) translate(-50%,-50%)`; return; } } s.hidden = true; });
@@ -180,5 +183,5 @@ function frame(force) {
 new ResizeObserver(size).observe($('stage')); addEventListener('hashchange', () => { const h = fromHash(); if (h) load(h); });
 size(); draw(); saved(); rebuild(); setGoal(VIEWS.Yard(), true); $('wait').remove();
 (function loop() { requestAnimationFrame(loop); if (!document.hidden) frame(); })();
-window.app = { get d() { return d; }, load, view: (n) => setGoal(VIEWS[n](), true), frame };
+window.app = { get d() { return d; }, load, view: (n) => show(n, true), frame };
 })();

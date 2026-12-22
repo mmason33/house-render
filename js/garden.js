@@ -20,17 +20,17 @@ function zones(d) {
   const cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [u * (d.len / 2 + edge), v * (d.wid / 2 + edge)]).map(([u, v]) => [d.x + u * c - v * s, d.z + u * s + v * c]), lo = (i) => Math.min(...cs.map(p => p[i])), hi = (i) => Math.max(...cs.map(p => p[i]));
   const square = d.rot % 90 === 0, apron = d.join && d.deck > 0 && hi(0) < 0 && lo(1) < P.z ? { x0: square ? lo(0) : d.x, x1: 0, z0: lo(1), z1: hi(1), square } : null, inApron = (x, z) => !!apron && x > apron.x0 && x < apron.x1 && z > apron.z0 && z < apron.z1;
   const gateZ = S.gate[0][1], north = Math.max(gateZ + 4, Math.min(0, hi(0) < 2 && lo(1) < P.z ? lo(1) : 0)), w0 = S.wall.face + .1;
-  const court = d.court === 'none' ? null : [[w0, gateZ], [A.x0, gateZ], ...(north > A.z1 ? [[A.x0, A.z1], [H.x0, A.z1], [H.x0, north]] : [[A.x0, north]]), [w0, north]], z0 = court ? north : -5;
+  const court = !d.court ? null : [[w0, gateZ], [A.x0, gateZ], ...(north > A.z1 ? [[A.x0, A.z1], [H.x0, A.z1], [H.x0, north]] : [[A.x0, north]]), [w0, north]], z0 = court ? north : -5;
   const room = ([x, z]) => poolDist(x, z) > 8 && Math.min(building(x, z), shedDist(x, z)) >= PIT_CLEAR;
   const spots = [[0, 58], [-14, 60], [-32, 48], [-32, 20], [-20, 78], [-5, 85], [-30, 98]], pit = spots.find(room) || null;
   const plantable = (x, z, pad = 0) => lineDist(x, z, S.fence) > FENCE_CLEAR + pad && x - S.wall.face > WALL_CLEAR + pad && !blocked(x, z, pad) && !inApron(x, z) && Math.min(house(x, z), shedDist(x, z)) > HOUSE_CLEAR + pad && !(d.firepit && pit && Math.hypot(x - pit[0], z - pit[1]) < PIT_CLEAR + pad);
   // Ground covered beside the pool and patio: block wall to fence, out to the far edge of the pool deck plus d.fillOut
   const F = S.fence, xFence = (z) => { for (let i = 3; i < 5; i++) if (z <= F[i][1]) return lerp(F[i - 1][0], F[i][0], (z - F[i - 1][1]) / (F[i][1] - F[i - 1][1])) - .5; return F[4][0] - .5; };
-  const poolLine = d.z + Math.abs(s) * (d.len / 2 + edge) + Math.abs(c) * (d.wid / 2 + edge), out = Math.min(84, Math.max(P.z + 2, poolLine) + d.fillOut);
+  const poolLine = d.z + Math.abs(s) * (d.len / 2 + edge) + Math.abs(c) * (d.wid / 2 + edge), line = Math.max(P.z + 2, poolLine), out = Math.min(84, line + d.fillOut);
   const fill = d.fill === 'dirt' ? null : [[w0, z0], [0, z0], [0, P.z], [xFence(P.z), P.z], [xFence(out), out], [S.wall.face + .1, out]];
   const inFill = (x, z) => !!fill && inside(x, z, fill) && !(x > 0 && z < P.z);
   // the path only runs to the first spot; elsewhere it stops at the patio corner
-  return { shed, blocked, plantable, poolDist, pit, circle: pit === spots[0] ? pit : null, fill, inFill, apron, inApron, court, north, z0, edge, c, s };
+  return { shed, blocked, plantable, poolDist, pit, circle: pit === spots[0] ? pit : null, fill, inFill, apron, inApron, court, north, z0, line, edge, c, s };
 }
 
 const STONE = ['#a59a8a', '#958b7d', '#b3a795', '#877f74', '#9f9080'];
@@ -152,23 +152,18 @@ function apron(g, Z, mat, match) {
   let area = 0; for (let x = A.x0 + .5; x < A.x1; x++) for (let z = A.z0 + .5; z < A.z1; z++) if (Z.poolDist(x, z) > 0 && !(z < 0 && x > S.house.x0)) area++; return area;
 }
 
-const COURT = { none: null, concrete: ['Concrete', 5, 10, '#bfbbb2'], blacktop: ['Blacktop', 3, 7, '#424346'] }; // installed cost per sq ft, national ranges looked up December 2026
-const RIM = 5.25, ARC = 19.75, KEY = 12, FOUL = 19; // ft: rim centre from the baseline, high school 3-point arc, lane width, free throw line from the baseline
-// Side yard paved from the pool to the front fence, hoop at the fence end. Returns its size.
-function court(d, g, Z) {
+const COURT = [5, 10]; // plain concrete, installed cost per sq ft, national range looked up December 2026
+const RIM = 5.25; // ft: rim centre from the front of the pole
+// Side yard paved in plain concrete from the pool to the front fence, hoop at the fence end, no painted lines (owner)
+function court(g, Z) {
   const p = Z.court; if (!p) return { area: 0 };
-  const x0 = S.wall.face + .1, x1 = S.annex.x0, z0 = p[0][1], z1 = Z.north, cx = (x0 + x1) / 2, base = z0 + 1, y = .08, paint = cut(std({ color: d.court === 'concrete' ? '#2f5f7a' : '#f1efe8', roughness: .8 }));
-  flat(p, ground({ color: COURT[d.court][3], map: tex.noise }, 9), y, g);
-  if (d.court === 'concrete') { const joint = cut(std({ color: '#8f8b84' })); for (let z = z0 + 9; z < z1 - 3; z += 9) box((z > S.annex.z1 ? S.house.x0 : x1) - x0, .02, .08, joint, (x0 + (z > S.annex.z1 ? S.house.x0 : x1)) / 2, y, z, g); for (const x of [cx - 8.6, cx + 8.6]) box(.08, .02, z1 - z0, joint, x, y, (z0 + z1) / 2, g); }
-  const area = Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2, out = { area: Math.round(area), wide: x1 - x0, long: z1 - z0 };
-  if (z1 - z0 < 26) return out; // pool moved too close for a half court
-  out.hoop = true;
-  const line = (w, l, x, z) => { box(w, .02, l, paint, x, y + .012, z, g).castShadow = false; }, half = (x1 - x0) / 2 - 1, end = Math.min(z1 - 1, base + 34);
-  line(2 * half, .17, cx, base); for (const s of [-1, 1]) { line(.17, end - base, cx + s * half, (base + end) / 2); line(.17, FOUL, cx + s * KEY / 2, base + FOUL / 2); } line(2 * half, .17, cx, end); line(KEY, .17, cx, base + FOUL);
-  const ring = (r, z, from, to) => { const m = new T.Mesh(new T.RingGeometry(r - .085, r + .085, 56, 1, from, to - from), paint); m.rotation.x = Math.PI / 2; m.position.set(cx, y + .024, z); paint.side = T.DoubleSide; g.add(m); };
-  const a = Math.acos(Math.min(1, half / ARC)); ring(ARC, base + RIM, a, Math.PI - a); ring(6, base + FOUL, 0, Math.PI);
+  const x0 = S.wall.face + .1, x1 = S.annex.x0, z0 = p[0][1], z1 = Z.north, cx = (x0 + x1) / 2, y = .08, joint = cut(std({ color: '#8f8b84' }));
+  flat(p, ground({ color: '#bfbbb2', map: tex.noise }, 9), y, g);
+  for (let z = z0 + 9; z < z1 - 3; z += 9) { const e = z > S.annex.z1 ? S.house.x0 : x1; box(e - x0, .02, .08, joint, (x0 + e) / 2, y, z, g); } for (const x of [cx - 8.6, cx + 8.6]) box(.08, .02, z1 - z0, joint, x, y, (z0 + z1) / 2, g);
+  const area = Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2, out = { area: Math.round(area), hoop: z1 - z0 >= 18 };
+  if (!out.hoop) return out; // pool moved too close to leave room to play
   // in-ground hoop: rim 10 ft up, 72 x 42 in backboard
-  const steel = std({ color: '#26282a', metalness: .5, roughness: .5 }), rim = std({ color: '#d9541e', roughness: .5 }), glass = std({ color: '#e9f0f2', transparent: true, opacity: .55, roughness: .1, side: T.DoubleSide }), h = new T.Group(); h.position.set(cx, 0, base); g.add(h);
+  const steel = std({ color: '#26282a', metalness: .5, roughness: .5 }), rim = std({ color: '#d9541e', roughness: .5 }), glass = std({ color: '#e9f0f2', transparent: true, opacity: .55, roughness: .1, side: T.DoubleSide }), h = new T.Group(); h.position.set(cx, 0, z0 + 1); g.add(h);
   box(.5, 10.6, .5, steel, 0, 5.3, -.3, h); for (const yy of [9.6, 11.6]) { box(.2, .25, 4.2, steel, 0, yy, 1.9, h); } box(6, 3.5, .1, glass, 0, 10.9, 4, h);
   for (const [w, hh, x, yy] of [[6, .14, 0, 9.15], [6, .14, 0, 12.65], [.14, 3.5, -3, 10.9], [.14, 3.5, 3, 10.9], [2, .12, 0, 10.2], [2, .12, 0, 11.7], [.12, 1.5, -1, 10.95], [.12, 1.5, 1, 10.95]]) box(w, hh, .14, std({ color: '#f4f2ec' }), x, yy, 4.03, h);
   const hoop = new T.Mesh(new T.TorusGeometry(.75, .06, 8, 28), rim); hoop.rotation.x = Math.PI / 2; hoop.position.set(0, 10, RIM); hoop.castShadow = true; h.add(hoop); box(.4, .15, .5, rim, 0, 10, 4.3, h);
