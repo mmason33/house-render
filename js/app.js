@@ -115,7 +115,7 @@ $('shot').onclick = () => { frame(true); $('view').toBlob(b => { const a = mk('a
 // ---------- camera
 const o = { t: new T.Vector3(), r: 90, a: 0, e: .5 }; let goal = null, dirty = true;
 const VIEWS = { // name: camera position, look-at
-  Yard: () => [[20, 34, 92], [-12, 0, 20]], Overhead: () => [[0, 118, 36.1], [0, 0, 36]], 'From the gazebo': () => [[18, 5.6, S.patio.z - d.gaz - 7], [d.x + 2, .5, d.z]], 'Upstairs window': () => [[7, 15.5, 1.5], [d.x + 1, 0, d.z + 3]],
+  Yard: () => [[20, 34, 92], [-12, 0, 20]], Overhead: () => [[0, 118, 36.1], [0, 0, 36]], 'From the gazebo': () => [[18, 5.6, S.patio.z - d.gaz - 7], [d.x + 2, .5, d.z]], 'Slate path': () => [[14, 13, 60], [39, 0, 14]], 'Upstairs window': () => [[7, 15.5, 1.5], [d.x + 1, 0, d.z + 3]],
   'Across the pool': () => { const a = d.rot * Math.PI / 180, k = d.wid / 2 + 13, at = (u, y, v) => [d.x + u * Math.cos(a) - v * Math.sin(a), y, d.z + u * Math.sin(a) + v * Math.cos(a)]; return [at(-9, 6.5, k), at(5, 2.5, -24)]; }, 'From the hill': () => [[-72, 27, 62], [2, 0, 32]] };
 const setGoal = ([p, t], jump) => { const v = new T.Vector3(...p).sub(new T.Vector3(...t)), g = { t: new T.Vector3(...t), r: v.length(), a: Math.atan2(v.x, v.z), e: Math.asin(v.y / v.length()) };
   const asp = cam.aspect; if (asp < 1 && g.e > .2 && g.r > 60) g.r *= Math.min(1.35, 1 / asp); while (g.a - o.a > Math.PI) g.a -= 2 * Math.PI; while (g.a - o.a < -Math.PI) g.a += 2 * Math.PI; if (jump || matchMedia('(prefers-reduced-motion:reduce)').matches) { o.t.copy(g.t); o.r = g.r; o.a = g.a; o.e = g.e; goal = null; } else goal = g; dirty = true; };
