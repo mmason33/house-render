@@ -152,7 +152,7 @@ function house(scene, out) {
   box(w + 2 * o + .2, .55, .35, trim, cx, y - .1, H.z1 + o, g); box(w + 2 * o + .2, .55, .35, trim, cx, y - .1, H.z0 - o, g);
   for (const x of [H.x0 - o, H.x1 + o]) box(.35, .55, d + 2 * o, trim, x, y - .1, cz, g);
   box(w + 2 * o, .15, d + 2 * o, std({ color: '#d9d6ce' }), cx, y - .3, cz, g);
-  box(.3, H.eave, .3, trim, H.x0 + .5, H.eave / 2, .2, g);
+  box(.3, H.eave, .3, trim, H.x0 + 2.6, H.eave / 2, .2, g);
   // back windows: frame, glass, mullions
   const win = (x0, x1, y0, y1, side) => {
     const ww = x1 - x0, hh = y1 - y0, q = new T.Group(); g.add(q);
@@ -162,13 +162,11 @@ function house(scene, out) {
   };
   S.windows.forEach(v => win(...v)); 
   const [s0, s1, s2, s3] = S.slider; box(s1 - s0 + .5, s3 - s2 + .4, .12, trim, (s0 + s1) / 2, (s2 + s3) / 2, .05, g); box(s1 - s0, s3 - s2, .1, glass, (s0 + s1) / 2, (s2 + s3) / 2, .12, g); box(.25, s3 - s2, .14, trim, (s0 + s1) / 2, (s2 + s3) / 2, .16, g);
-  win(-9.5, -2.5, 3.6, 7.1, H.x0); win(-5, -2, 12.6, 17.4, H.x0); win(-23, -18, 13.5, 17.4, H.x0);
+  S.front.garageSideWindows.forEach(v => win(...v, H.x0));
   const lamp = std({ color: '#e8dcc0', emissive: '#ffc27d', emissiveIntensity: 0 }); out.lampGlass = lamp; Front.house(g, out, { st, trim, roof, glass, lamp });
   // wall lights
   out.lamps = [];
-  for (const [x, yy, z] of [[16.3, 7.6, .35], [-3.3, 7.4, A.z1 + .35]]) { box(.35, 1, .35, std({ color: '#26231f' }), x, yy, z, g); const l = new T.PointLight('#ffc27d', 0, 40, 2); l.position.set(x, yy, z + .8); g.add(l); out.lamps.push(l); }
-  // back door of the single garage (its walls and roof are in front.js)
-  box(3.4, 7.1, .15, trim, -5.9, 3.5, A.z1 + .05, g); box(3, 6.8, .15, std({ color: '#d8dad9' }), -5.9, 3.4, A.z1 + .1, g); box(.3, .15, .3, std({ color: '#8c8c8c', metalness: .8, roughness: .3 }), -4.8, 3.2, A.z1 + .25, g);
+  for (const [x, yy, z] of [[16.3, 7.6, .35], [...S.front.backDoor.lamp, A.z1 + .35]]) { box(.35, 1, .35, std({ color: '#26231f' }), x, yy, z, g); const l = new T.PointLight('#ffc27d', 0, 40, 2); l.position.set(x, yy, z + .8); g.add(l); out.lamps.push(l); }
 }
 
 function fence(scene) { // black metal fence round the yard, the gate line to the block wall, and the planters
