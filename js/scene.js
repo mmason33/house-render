@@ -172,13 +172,20 @@ function house(scene, out) {
   box(3.4, 7.1, .15, trim, -11.5, 3.5, A.z1 + .05, g); box(3, 6.8, .15, std({ color: '#d8dad9' }), -11.5, 3.4, A.z1 + .1, g); box(.3, .15, .3, std({ color: '#8c8c8c', metalness: .8, roughness: .3 }), -10.4, 3.2, A.z1 + .25, g);
 }
 
-function fence(scene) { // black iron fence down the tree side of the patio, and the gate line to the block wall
+function fence(scene) { // black metal fence round the yard, the gate line to the block wall, and the planters
   const m = std({ color: '#17181a', metalness: .5, roughness: .5 }), run = (x0, z0, x1, z1) => {
     const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / .55), im = new T.InstancedMesh(new T.BoxGeometry(.07, 4, .07), m, n), M = new T.Matrix4();
     for (let i = 0; i < n; i++) { const x = lerp(x0, x1, i / n), z = lerp(z0, z1, i / n); im.setMatrixAt(i, M.makeTranslation(x, ground(x, z) + 2, z)); } scene.add(im);
     for (const y of [.6, 3.7]) { const b = box(L, .12, .12, m, (x0 + x1) / 2, (ground(x0, z0) + ground(x1, z1)) / 2 + y, (z0 + z1) / 2, scene); b.rotation.y = -Math.atan2(z1 - z0, x1 - x0); }
   };
-  run(41, -16, 41, 30); run(35.7, -16, 41, -16); run(-46.9, -37, -17, -37);
+  for (const line of [S.fence, S.gate]) for (let i = 1; i < line.length; i++) run(...line[i - 1], ...line[i]);
+  const steel = std({ color: '#8d9494', metalness: .55, roughness: .5 }), leafy = std({ color: '#5f7d3c' }), bloom = ['#b0476a', '#e4b83d', '#8a62b8'].map(color => std({ color }));
+  for (const [x, z, len, deg] of S.planters) {
+    const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = deg * Math.PI / 180; scene.add(g);
+    box(len - 3, 2, 3, steel, 0, .9, 0, g);
+    for (const s of [-1, 1]) { const end = new T.Mesh(new T.CylinderGeometry(1.5, 1.5, 2, 20), steel); end.position.set(s * (len / 2 - 1.5), .9, 0); end.castShadow = true; g.add(end); }
+    for (let i = 0; i < 12; i++) { const r = lerp(.3, .55, hash(i, len + z)), p = new T.Mesh(new T.IcosahedronGeometry(r, 0), i % 3 ? leafy : bloom[(i / 3 | 0) % 3]); p.position.set(lerp(-len / 2 + .8, len / 2 - .8, i / 11), 2.05, (hash(i + 7, z) - .5) * 1.6); p.castShadow = true; g.add(p); }
+  }
 }
 
 function trees(scene) {
@@ -188,7 +195,7 @@ function trees(scene) {
   const oak = [], pine = [], tr = []; let tries = 0, n = 0;
   while (n < 330 && tries++ < 9000) {
     const x = lerp(-165, 135, rnd()), z = lerp(-120, 205, rnd()); if (inside(x, z, S.clearing)) continue;
-    const d = lineDist(x, z, S.clearing, true); if (d < 3 || rnd() < d / 170) continue;
+    const d = lineDist(x, z, S.clearing, true); if (d < (x > -20 && z > -20 ? 11 : 3) || rnd() < d / 170) continue; // the graded bank is bare
     if (z < -70 && x > -30) { if (rnd() < .75) continue; }           // street side is open
     const y = ground(x, z), s = lerp(.8, 1.25, rnd()); n++;
     if (rnd() < .23) { const h = 52 * s, r = 8.5 * s; tr.push([x, y + h * .25, z, .9, h * .5, .9]); for (let k = 0; k < 6; k++) pine.push([x, y + h * (.3 + k * .125), z, r * (1 - k * .15), h * .22, r * (1 - k * .15)]); }
