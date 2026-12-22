@@ -137,7 +137,10 @@ function extras(d) {
   if (d.plants) Garden.planting(d, g, Z);
   // pieces that follow the pool
   const q = new T.Group(); q.position.set(d.x, 0, d.z); q.rotation.y = -d.rot * Math.PI / 180; g.add(q); const hl = d.len / 2, hw = d.wid / 2, k = Math.max(d.deck, 0) + 1;
-  if (d.loungers && d.deck >= 3) for (let i = 0; i < 2; i++) { const c = new T.Group(); c.position.set(hl + 1 + d.deck / 2, .1, (i - .5) * 7.2 + .4); q.add(c); box(2.1, .25, 4.2, cream, 0, 1, .9, c); const b = box(2.1, .25, 2.4, cream, 0, 1.75, -2, c); b.rotation.x = .7; for (const x of [-.8, .8]) for (const z of [-1, 2.6]) box(.15, 1, .15, dark, x, .5, z, c); }
+  const lounger = (x, z, turn) => { const c = new T.Group(); c.position.set(x, .1, z); c.rotation.y = turn; q.add(c); box(2.1, .25, 4.2, cream, 0, 1, .9, c); const b = box(2.1, .25, 2.4, cream, 0, 1.75, -2, c); b.rotation.x = .7; for (const x of [-.8, .8]) for (const z of [-1, 2.6]) box(.15, 1, .15, dark, x, .5, z, c); };
+  const room = Z.apron && d.toWall && d.rot === 90 && !d.wall && Z.apron.deck - window.SITE.wall.face > 6; // space for loungers on the block wall side, feet to the water
+  if (d.loungers && room) for (let i = 0; i < 4; i++) lounger((i - 1.5) * 4.6 + (i < 2 ? -1.5 : 1.5), hw + 7.5, Math.PI);
+  else if (d.loungers && d.deck >= 3) for (let i = 0; i < 2; i++) lounger(hl + 1 + d.deck / 2, (i - .5) * 7.2 + .4, 0);
   if (d.fence) { const a = hl + k + .5, b = hw + k + .5, m = std({ color: '#111', transparent: true, opacity: .32, side: T.DoubleSide }), pm = dark; for (const s of [-1, 1]) { box(2 * a, 4, .04, m, 0, 2, s * b, q).castShadow = false; box(.04, 4, 2 * b, m, s * a, 2, 0, q).castShadow = false; for (let i = 0; i <= Math.round(a / 1.6); i++) box(.12, 4.1, .12, pm, lerp(-a, a, i / Math.round(a / 1.6)), 2.05, s * b, q); for (let i = 1; i < Math.round(b / 1.6); i++) box(.12, 4.1, .12, pm, s * a, 2.05, lerp(-b, b, i / Math.round(b / 1.6)), q); } }
   return out;
 }

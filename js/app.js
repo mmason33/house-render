@@ -1,8 +1,8 @@
 // Camera, controls, clearances, estimate and saving.
 (() => {
 const S = window.SITE, T = THREE, Y = window.Yard, $ = (i) => document.getElementById(i);
-const START = { len: 32, wid: 16, depth: 6, x: -23.5, z: 20, rot: 90, deck: 4, spa: true, shelf: true, wall: 1.5, falls: 3,
-  finish: 'blue', deckFinish: 'match', join: true, court: true, drain: true, light: 'blue', firepit: true, shed: true, shedW: 20, shedD: 12, path: true, around: 'granite', hardscape: true, fill: 'gravel', fillOut: 0, plants: true, loungers: true, fence: false, lawn: false, roofline: true, month: 6, hour: 17.5 };
+const START = { len: 32, wid: 16, depth: 6, x: -23.5, z: 20, rot: 90, deck: 4, spa: true, shelf: true, wall: 0, falls: 0,
+  finish: 'blue', deckFinish: 'match', join: true, toWall: true, court: true, drain: true, light: 'blue', firepit: true, shed: true, shedW: 20, shedD: 12, path: true, around: 'granite', hardscape: true, fill: 'gravel', fillOut: 0, plants: true, loungers: true, fence: false, lawn: false, roofline: true, month: 6, hour: 17.5 };
 const RANGE = { len: [15, 45], wid: [8, 22], depth: [3.5, 8], x: [-60, 45], z: [5, 120], rot: [-90, 90], deck: [0, 10], wall: [0, 3], falls: [0, 4], fillOut: [0, 40], shedW: [8, 28], shedD: [8, 16], month: [0, 11], hour: [5, 22] };
 const clean = (o) => { const r = { ...START }; if (o && typeof o === 'object') for (const k in START) if (k in o && typeof o[k] === typeof START[k]) r[k] = k in RANGE ? (Number.isFinite(o[k]) ? Y.clamp(o[k], ...RANGE[k]) : START[k]) : o[k];
   if (!Garden.AROUND.includes(r.around)) r.around = START.around;
@@ -10,7 +10,8 @@ const clean = (o) => { const r = { ...START }; if (o && typeof o === 'object') f
   if (!Pool.WATER[r.finish]) r.finish = START.finish; if (!Pool.LIGHT[r.light]) r.light = START.light; if (!['match', 'travertine', 'grey', 'sand'].includes(r.deckFinish)) r.deckFinish = 'match'; r.falls = Math.round(r.falls); return r; };
 const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 const fromHash = () => { try { const h = location.hash.slice(1); return h.startsWith('d-') ? JSON.parse(atob(h.slice(2).replace(/-/g, '+').replace(/_/g, '/'))) : null; } catch { return null; } };
-let d = clean(fromHash() || store.get('yard.now2')), past = [];
+const kept = store.get('yard.now2'); if (kept && !('toWall' in kept)) { kept.wall = 0; kept.falls = 0; } // the raised pool wall was dropped from the design (owner), so a design left open from before loses it too
+let d = clean(fromHash() || kept), past = [];
 
 // ---------- renderer
 let gl; try { gl = new T.WebGLRenderer({ canvas: $('view'), antialias: true, preserveDrawingBuffer: true }); } catch { $('wait').textContent = 'This browser cannot show 3D. Try Safari or Chrome.'; return; }
@@ -80,7 +81,7 @@ function money() {
   const L = [[`Pool, ${num(d.len)} × ${num(d.wid)}`, base]]; if (d.spa) L.push(['Raised spa', 25000]); if (d.wall > 0) L.push([`Raised wall, ${num(d.len)} ft`, d.len * 150]); if (d.finish !== 'white') L.push(['Mini pebble interior', 5000]); if (d.fence) L.push(['Safety fence', 7000]);
   const f = Garden.FILL[d.fill], sq = ext.fill.area; if (f && sq) L.push([`${f[0]}, ${sq.toLocaleString()} sq ft`, sq * f[1], sq * f[2]]);
   let lo = L.reduce((s, l) => s + l[1], 0), hi = L.reduce((s, l) => s + (l[2] || l[1]), 0); if (d.deck > 0) { const k = d.deck + 1, q = (d.len + 2 * k) * (d.wid + 2 * k) - (d.len + 2) * (d.wid + 2); lo += q * 12; hi += q * 25; L.push([`New deck, ${Math.round(q)} sq ft`, q * 12, q * 25]); }
-  if (ext.apron) { lo += ext.apron * 12; hi += ext.apron * 25; L.push([`Concrete to patio, ${ext.apron} sq ft`, ext.apron * 12, ext.apron * 25]); }
+  if (ext.apron) { lo += ext.apron * 12; hi += ext.apron * 25; L.push([`Extra pool deck, ${ext.apron.toLocaleString()} sq ft`, ext.apron * 12, ext.apron * 25]); }
   const c = Garden.COURT, ca = ext.court.area; if (ca) { lo += ca * c[0]; hi += ca * c[1]; L.push([`Side yard concrete, ${ca.toLocaleString()} sq ft`, ca * c[0], ca * c[1]]); if (ext.court.hoop) { lo += 150; hi += 2000; L.push(['Basketball hoop', 150, 2000]); } }
   if (ext.drain) { const [a, b] = ext.drain.cost; lo += a; hi += b; L.push([`Drainage, ${ext.drain.feet} ft`, a, b]); }
   const r = (v) => Math.round(v / 1000); const tot = r(lo) === r(hi) ? `$${r(lo)}k` : `$${r(lo)}k–$${r(hi)}k`; $('total').textContent = tot;
@@ -92,7 +93,7 @@ const MON = 'January February March April May June July August September October
 const clock = (h) => { const m = Math.round(h * 60), H = Math.floor(m / 60); return `${(H + 11) % 12 + 1}:${String(m % 60).padStart(2, '0')} ${H < 12 ? 'am' : 'pm'}`; };
 const R = (k, t, step, f) => ({ k, t, step, f }), O = (k, t, o) => ({ k, t, o }), B = (k, t, n) => ({ k, t, b: 1, n });
 const UI = [['Pool', [R('len', 'Length', 1, v => v + ' ft'), R('wid', 'Width', 1, v => v + ' ft'), R('depth', 'Deepest point', .5, v => v + ' ft'), R('rot', 'Rotate', 5, v => v + '°'), B('spa', 'Raised spa'), B('shelf', 'Tanning shelf'), R('wall', 'Raised stone wall', .5, v => v ? v + ' ft high' : 'None'), R('falls', 'Waterfalls in the wall', 1, v => v || 'None')]],
-  ['Finishes', [O('finish', 'Pool interior', [['white', 'White plaster', '#bfeaf0'], ['blue', 'Blue pebble', '#2f8fbd'], ['dark', 'Midnight pebble', '#173f63'], ['green', 'Lagoon pebble', '#36958b']]), R('deck', 'Deck width', 1, v => v ? v + ' ft' : 'None'), O('deckFinish', 'Deck surface', [['match', 'Match patio', '#b3aca2'], ['travertine', 'Travertine', '#d6c6a8'], ['sand', 'Sand', '#c8b08a'], ['grey', 'Grey broom', '#9d9d9b']]), B('join', 'Carry the deck to the patio'), O('light', 'Pool lights', Object.entries(Pool.LIGHT).map(([k, c]) => [k, k[0].toUpperCase() + k.slice(1), c]))]],
+  ['Finishes', [O('finish', 'Pool interior', [['white', 'White plaster', '#bfeaf0'], ['blue', 'Blue pebble', '#2f8fbd'], ['dark', 'Midnight pebble', '#173f63'], ['green', 'Lagoon pebble', '#36958b']]), R('deck', 'Deck width', 1, v => v ? v + ' ft' : 'None'), O('deckFinish', 'Deck surface', [['match', 'Match patio', '#b3aca2'], ['travertine', 'Travertine', '#d6c6a8'], ['sand', 'Sand', '#c8b08a'], ['grey', 'Grey broom', '#9d9d9b']]), B('join', 'Carry the deck to the patio'), B('toWall', 'Carry the deck to the block wall'), O('light', 'Pool lights', Object.entries(Pool.LIGHT).map(([k, c]) => [k, k[0].toUpperCase() + k.slice(1), c]))]],
   ['Yard', [B('court', 'Concrete basketball area', 'beside the house'), B('drain', 'Drainage concept', 'see the Drainage view'), B('shed', 'Shed in the back corner'), R('shedW', 'Shed length', 1, v => v + ' ft'), R('shedD', 'Shed depth', 1, v => v + ' ft'), B('path', 'Slate walking path'), O('around', 'Around the path stones', [['dirt', 'Dirt', '#b3895a'], ['clover', 'Grass and clover', '#64853f'], ['granite', 'Decomposed granite', '#c3b8a5'], ['pebbles', 'Pebbles', '#8f887c']]), O('fill', 'Cover the bare dirt', [['dirt', 'Leave dirt', '#c9a368'], ['gravel', 'Decomposed granite', '#c3b8a5'], ['pavers', 'Pavers', '#b3aca2'], ['turf', 'Artificial turf', '#547f40'], ['grass', 'Buffalograss', '#94a262']]),
     R('fillOut', 'How far past the pool line', 1, v => v ? v + ' ft' : 'Stop at pool line'), B('hardscape', 'Paver walkways and side gravel'), B('plants', 'Low-water planting beds'), B('firepit', 'Stone fire pit and bench', 'wood burning'), B('loungers', 'Loungers', 'needs 3 ft of deck'), B('fence', 'Safety fence', '$7,000'), B('lawn', 'Green lawn')]],
   ['Front of the house', [B('roofline', 'Roofline lights', 'on after dark')]],
