@@ -38,6 +38,7 @@ function ground(x, z) {
     y -= Math.min(d * 0.32, 20 + d * 0.05) * smooth(-47, -20, x);
     if (z < -60) y = Math.max(y, -4 - d * 0.02);
   }
+  if (z < -45) y -= 3.4 * smooth(10, 46, x) * smooth(-45, -78, z); // falls away past the flower bed (photo)
   return y;
 }
 
@@ -112,6 +113,7 @@ function build(scene) {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), n = noise(x / 9, z / 9) * .65 + noise(x / 3 + 40, z / 3) * .35, c = new T.Color();
       if (x < S.wall.face - 1) { c.copy(pal.straw).lerp(pal.dirt, smooth(.3, .7, n)); c.lerp(pal.pale, smooth(.66, .8, noise(x / 6 + 9, z / 11)) * .7); }
+      else if (z < -46 && x > 20) c.copy(pal.straw).lerp(pal.dirt, .35 + n * .4);
       else if (x < -1 && z < 11 + n * 7 || z < -12) c.copy(pal.gravel);
       else if (lawn) c.copy(pal.lawn).lerp(pal.lawn2, n);
       else c.copy(pal.straw).lerp(pal.straw2, n * .8).lerp(pal.dirt, smooth(.55, .8, n) * .5);
@@ -132,13 +134,13 @@ function build(scene) {
   const W = S.wall, bt = tex.block.clone(); bt.needsUpdate = true; bt.repeat.set(1 / 8, 1 / 5.1);
   box(W.t, W.h, W.z1 - W.z0, std({ map: bt }), W.face - W.t / 2, W.h / 2 - .1, (W.z0 + W.z1) / 2, scene);
 
-  house(scene, out); trees(scene); fence(scene);
+  house(scene, out); Front.grounds(scene); trees(scene); fence(scene);
   return out;
 }
 
 function house(scene, out) {
-  const H = S.house, A = S.annex, g = new T.Group(); scene.add(g);
-  const st = std({ map: tex.stucco }), trim = std({ color: '#efece4' }), roof = std({ map: tex.shingle, side: T.DoubleSide });
+  const H = { ...S.house, z0: S.front.z }, A = { ...S.annex, z0: S.front.annexStep }, g = new T.Group(); scene.add(g);
+  const st = std({ map: tex.stucco, color: '#c6cfcb' }), trim = std({ color: '#efece4' }), roof = std({ map: tex.shingle, side: T.DoubleSide });
   const glass = new T.MeshStandardMaterial({ color: '#31474c', roughness: .08, metalness: .6, envMapIntensity: 1.2, emissive: '#ffbf73', emissiveIntensity: 0 }); out.glass = glass;
   const w = H.x1 - H.x0, d = H.z1 - H.z0, cx = (H.x0 + H.x1) / 2, cz = (H.z0 + H.z1) / 2;
   box(w, H.eave + .3, d, st, cx, H.eave / 2, cz, g);
@@ -161,6 +163,7 @@ function house(scene, out) {
   S.windows.forEach(v => win(...v)); 
   const [s0, s1, s2, s3] = S.slider; box(s1 - s0 + .5, s3 - s2 + .4, .12, trim, (s0 + s1) / 2, (s2 + s3) / 2, .05, g); box(s1 - s0, s3 - s2, .1, glass, (s0 + s1) / 2, (s2 + s3) / 2, .12, g); box(.25, s3 - s2, .14, trim, (s0 + s1) / 2, (s2 + s3) / 2, .16, g);
   win(-9.5, -2.5, 3.6, 7.1, H.x0); win(-5, -2, 12.6, 17.4, H.x0); win(-23, -18, 13.5, 17.4, H.x0);
+  const lamp = std({ color: '#e8dcc0', emissive: '#ffc27d', emissiveIntensity: 0 }); out.lampGlass = lamp; Front.house(g, out, { st, trim, roof, glass, lamp });
   // wall lights
   out.lamps = [];
   for (const [x, yy, z] of [[16.3, 7.6, .35], [-7.5, 7.4, A.z1 + .35]]) { box(.35, 1, .35, std({ color: '#26231f' }), x, yy, z, g); const l = new T.PointLight('#ffc27d', 0, 40, 2); l.position.set(x, yy, z + .8); g.add(l); out.lamps.push(l); }
@@ -197,9 +200,10 @@ function trees(scene) {
     const x = lerp(-165, 135, rnd()), z = lerp(-120, 205, rnd()); if (inside(x, z, S.clearing)) continue;
     const d = lineDist(x, z, S.clearing, true); if (d < (x > -20 && z > -20 ? 11 : 3) || rnd() < d / 170) continue; // the graded bank is bare
     if (z < -70 && x > -30) { if (rnd() < .75) continue; }           // street side is open
-    const y = ground(x, z), s = lerp(.8, 1.25, rnd()); n++;
+    const y = ground(x, z), s = lerp(.8, 1.25, rnd()), had = [oak.length, pine.length, tr.length]; n++;
     if (rnd() < .23) { const h = 52 * s, r = 8.5 * s; tr.push([x, y + h * .25, z, .9, h * .5, .9]); for (let k = 0; k < 6; k++) pine.push([x, y + h * (.3 + k * .125), z, r * (1 - k * .15), h * .22, r * (1 - k * .15)]); }
     else { const h = 25 * s; tr.push([x, y + h * .3, z, .7, h * .6, .7]); for (let k = 0; k < 13; k++) { const a = k * 2.4 + rnd(), t = k / 12, q = lerp(7.5, 2, t) * lerp(.5, 1.1, rnd()) * s, r = lerp(2.9, 4.6, rnd()) * s; oak.push([x + Math.cos(a) * q, y + h * lerp(.3, 1, t), z + Math.sin(a) * q, r, r * .8, r]); } }
+    if (Front.open(x, z)) [oak, pine, tr].forEach((a, i) => a.length = had[i]);
   }
   const put = (g, m, a, cols) => {
     const im = new T.InstancedMesh(g, m, a.length), o = new T.Object3D(), c = new T.Color(); a.forEach((v, i) => { o.position.set(v[0], v[1], v[2]); o.scale.set(v[3], v[4], v[5]); o.rotation.set(0, rnd() * 6, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.set(cols[rnd() * cols.length | 0])); });
