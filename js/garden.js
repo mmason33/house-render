@@ -18,7 +18,7 @@ function zones(d) {
   const blocked = (x, z, pad = 0) => shedDist(x, z) <= pad || poolDist(x, z) <= pad || rectDist(x, z, 0, P.x, 0, P.z) <= pad || lineDist(x, z, S.fence) < .5 + pad;
   // extent of the pool deck, the concrete that joins it to the patio, and the paved side yard on the house side of it
   const cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [u * (d.len / 2 + edge), v * (d.wid / 2 + edge)]).map(([u, v]) => [d.x + u * c - v * s, d.z + u * s + v * c]), lo = (i) => Math.min(...cs.map(p => p[i])), hi = (i) => Math.max(...cs.map(p => p[i]));
-  const square = d.rot % 90 === 0, apron = d.join && d.deck > 0 && hi(0) < 0 && lo(1) < P.z ? { x0: square ? lo(0) : d.x, x1: 0, z0: lo(1), z1: hi(1), square } : null, inApron = (x, z) => !!apron && x > apron.x0 && x < apron.x1 && z > apron.z0 && z < apron.z1;
+  const square = d.rot % 90 === 0, beside = hi(0) < 0 && lo(1) < P.z && lo(0) > S.wall.face, apron = (d.join || d.toWall) && d.deck > 0 && beside ? { x0: d.toWall ? S.wall.face + .1 : square ? lo(0) : d.x, x1: d.join ? 0 : square ? hi(0) : d.x, deck: lo(0), z0: lo(1), z1: hi(1), square } : null, inApron = (x, z) => !!apron && x > apron.x0 && x < apron.x1 && z > apron.z0 && z < apron.z1;
   const gateZ = S.gate[0][1], north = Math.max(gateZ + 4, Math.min(0, hi(0) < 2 && lo(1) < P.z ? lo(1) : 0)), w0 = S.wall.face + .1;
   const court = !d.court ? null : [[w0, gateZ], [A.x0, gateZ], ...(north > A.z1 ? [[A.x0, A.z1], [H.x0, A.z1], [H.x0, north]] : [[A.x0, north]]), [w0, north]], z0 = court ? north : -5;
   const room = ([x, z]) => poolDist(x, z) > 8 && Math.min(building(x, z), shedDist(x, z)) >= PIT_CLEAR;
@@ -106,7 +106,7 @@ function hardscape(d, g, Z) {
     const slab = ['#aaa59c', '#b6b1a7', '#a09b93'].map(color => std({ color, roughness: .85 })), pad = (x, z, w, l, a = 0) => { const m = box(w, .22, l, slab[rand() * 3 | 0], x, -.04, z, g); m.rotation.y = a; };
     // broad pavers from the patio to the pool deck
     const x0 = d.x + Math.abs(Z.c) * (d.len / 2 + Z.edge) + Math.abs(Z.s) * (d.wid / 2 + Z.edge), n = Math.floor(-x0 / 3.4), zc = Math.min(23, Math.max(7, d.z)), w = -x0 / n;
-    if (n > 0 && !Z.apron) for (let i = 0; i < n; i++) for (let k = -1; k <= 1; k++) pad(x0 + (i + .5) * w, zc + k * 3.4, w - .4, 3);
+    if (n > 0 && !(Z.apron && d.join)) for (let i = 0; i < n; i++) for (let k = -1; k <= 1; k++) pad(x0 + (i + .5) * w, zc + k * 3.4, w - .4, 3);
     // and from the deck to the fire pit
     if (d.firepit && Z.circle) { const a = [-13, 42.5], b = [-5.5, 50.2], n = 4; for (let i = 0; i < n; i++) { const x = lerp(a[0], b[0], i / (n - 1)), z = lerp(a[1], b[1], i / (n - 1)); if (!Z.blocked(x, z, 1)) pad(x, z, 3.4, 1.9, .77); } }
   }
@@ -145,7 +145,7 @@ function planting(d, g, Z) {
   put(new T.ConeGeometry(1, 1, 5), blades, (o, [x, y, z, r, h, a, tilt]) => { o.position.set(x, y, z); o.scale.set(r, h, r); o.rotation.order = 'YXZ'; o.rotation.y = Math.PI / 2 - a; o.rotation.x = tilt; });
 }
 
-// Pool deck carried across to the patio in the same concrete, with the patio's smooth border band
+// Pool deck carried across to the patio and the block wall in the same concrete, with the patio's smooth border band
 function apron(g, Z, mat, match) {
   const A = Z.apron; if (!A) return 0; const w = A.x1 - A.x0, l = A.z1 - A.z0; box(w, .4, l, mat, A.x0 + w / 2, -.12, A.z0 + l / 2, g).castShadow = false;
   if (match && A.square) { const band = cut(std({ color: '#b9b4ab' })); for (const z of [A.z0 + .75, A.z1 - .75]) box(w, .4, 1.5, band, A.x0 + w / 2, -.11, z, g).castShadow = false; box(1.5, .4, l - 3, band, A.x0 + .75, -.11, A.z0 + l / 2, g).castShadow = false; }
